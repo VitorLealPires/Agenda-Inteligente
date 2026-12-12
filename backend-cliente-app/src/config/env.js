@@ -32,6 +32,11 @@ function lerEnv(origem = process.env) {
     throw err;
   }
 
+  const origensCors = (origem.CORS_ORIGINS || ORIGENS_PADRAO)
+    .split(',')
+    .map((o) => o.trim())
+    .filter(Boolean);
+
   return {
     nodeEnv: origem.NODE_ENV || 'development',
     porta: Number(origem.PORT) || 5000,
@@ -39,10 +44,9 @@ function lerEnv(origem = process.env) {
     jwtSecret,
     jwtExpiraEm: origem.JWT_EXPIRES_IN || '12h',
     setupToken,
-    origensCors: (origem.CORS_ORIGINS || ORIGENS_PADRAO)
-      .split(',')
-      .map((o) => o.trim())
-      .filter(Boolean),
+    origensCors,
+    // Endereço das telas, usado em links que saem do sistema (ex.: eventos da agenda).
+    urlFrontend: (origem.FRONTEND_URL || origensCors[0] || '').replace(/\/$/, ''),
   };
 }
 

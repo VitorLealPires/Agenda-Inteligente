@@ -12,6 +12,7 @@ const { TIPOS_LANCAMENTO, CATEGORIAS_LANCAMENTO, FORMAS_PAGAMENTO } = require('.
 const { TIPOS_CHAVE_PIX } = require('./models/Usuario');
 const { ABRANGENCIAS } = require('./models/Feriado');
 const { CHAVES_OPCIONAIS } = require('./services/calendario');
+const { CATEGORIAS_MODELO } = require('./models/ModeloDocumento');
 const { normalizarChavePix } = require('./utils/pix');
 const {
   apenasDigitos, cpfValido, cnpjValido, normalizarTelefone, normalizarCnj,
@@ -392,7 +393,29 @@ const filtroLancamentos = z.object({
   limite: opc(z.string()),
 });
 
+// ---------- Agenda no celular e modelos de documentos ----------
+
+const agendaFeed = z.object({
+  escopo: z.enum(['meus', 'escritorio'], { error: 'Escolha "meus" ou "escritorio".' }).default('meus'),
+});
+
+const modeloDocumento = z.object({
+  nome: textoObrigatorio(120, 'Dê um nome ao modelo.'),
+  categoria: z.enum(CATEGORIAS_MODELO).default('outro'),
+  descricao: opc(texto(300)),
+  conteudo: textoObrigatorio(50000, 'O modelo não pode ficar vazio.'),
+});
+
+const gerarDocumento = z
+  .object({
+    cliente: opc(id),
+    processo: opc(id),
+    advogados: z.array(id).max(10).optional(),
+  })
+  .refine((d) => d.cliente || d.processo, { message: 'Escolha o cliente ou o processo.', path: ['cliente'] });
+
 module.exports = {
+  agendaFeed, modeloDocumento, gerarDocumento,
   recebimento, feriado, simularPrazo, prazo, filtroPrazos, compromisso, filtroCompromissos,
   lancamento, parcelamento, pagamento, filtroLancamentos,
   login, trocarSenha, criarUsuario, atualizarUsuario, redefinirSenha, escritorio, setup,

@@ -12,6 +12,8 @@ import { useAuth } from '@/lib/auth';
 import { useFormulario } from '@/lib/hooks';
 import { PAPEIS } from '@/lib/formatos';
 import DadosRecebimento from './DadosRecebimento';
+import AgendaNoCelular from './AgendaNoCelular';
+import InstalarApp from './InstalarApp';
 
 export default function MinhaConta() {
   const { usuario, sair } = useAuth();
@@ -56,6 +58,8 @@ export default function MinhaConta() {
       </Card>
 
       {usuario.papel !== 'assistente' && <DadosRecebimento />}
+      <AgendaNoCelular />
+      <InstalarApp />
 
       <form onSubmit={trocarSenha} noValidate>
         <Card style={{ marginBottom: '1rem' }}>

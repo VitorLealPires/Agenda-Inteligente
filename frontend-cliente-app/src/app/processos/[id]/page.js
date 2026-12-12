@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useState } from 'react';
 import styled from 'styled-components';
-import { Pencil, Trash2, Copy, Check } from 'lucide-react';
+import { Pencil, Trash2, Copy, Check, FileText } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Alerta, Carregando, Etiqueta, TOM_STATUS_PROCESSO } from '@/components/ui/feedback';
@@ -96,6 +96,7 @@ export default function ProcessoPage() {
         )}
         acoes={(
           <>
+            <LinkBotao href={`/documentos/gerar?processo=${id}`} $variante="outline"><FileText size={16} /> Documento</LinkBotao>
             <LinkBotao href={`/processos/${id}/editar`} $variante="outline"><Pencil size={16} /> Editar</LinkBotao>
             {podeExcluir && <Button variant="outline" onClick={excluir}><Trash2 size={16} /> Excluir</Button>}
           </>

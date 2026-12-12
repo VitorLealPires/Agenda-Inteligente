@@ -1,6 +1,6 @@
 # Agenda Inteligente
 
-Sistema de gestão para escritório de advocacia: clientes, processos, prazos em dias úteis, agenda, honorários com parcelas, cobrança por Pix e recibos. Nas próximas fases: avisos, documentos e intimações automáticas.
+Sistema de gestão para escritório de advocacia: clientes, processos, prazos em dias úteis, agenda (também no Google Agenda/iPhone), honorários com parcelas, cobrança por Pix, recibos e documentos (procuração, contrato, declarações) preenchidos sozinhos. Instalável no celular.
 
 ## Como está organizado
 
@@ -43,6 +43,21 @@ Cada advogado cadastra a própria chave em **Configurações → Minha conta →
 
 A chave nunca fica no código nem no repositório: fica só no banco de dados, e só o próprio usuário vê.
 
+### Documentos (menu Documentos)
+- Modelos prontos: **procuração ad judicia et extra**, **contrato de honorários**, **declaração de hipossuficiência** e **substabelecimento**. São pontos de partida: revise o texto antes de usar.
+- **Gerar documento:** escolha o modelo e o processo (ou só o cliente). A qualificação do cliente, a OAB dos advogados, o número do processo, os honorários (com valor por extenso) e a data entram sozinhos. Também dá para gerar a partir da tela do processo ou do cliente, pelo botão **Documento**.
+- O que faltar no cadastro vira uma lacuna destacada em amarelo, e o sistema lista o que falta. Dá para ajustar o texto só daquela via antes de imprimir ou salvar em PDF.
+- **Modelos do escritório:** use "Copiar para editar" num modelo do sistema, ou crie um do zero. Variáveis como `{{cliente.nome}}` são inseridas com um clique. Trechos entre `{{#se variavel}}…{{/se}}` só aparecem se o dado existir (e `{{#sem variavel}}…{{/sem}}` só se não existir).
+
+### Agenda no celular (Configurações → Minha conta)
+- Cada usuário cria um **link de assinatura** (.ics) e adiciona no Google Agenda, no Calendário do iPhone ou no Outlook. Aparecem audiências e compromissos (com lembrete) e prazos pendentes (lembrete às 9h da véspera). Prazo cumprido sai da agenda.
+- Pode mostrar só os compromissos e prazos do usuário ou os do escritório inteiro.
+- O link funciona sem login (é assim que os apps de calendário funcionam). Por isso o sistema guarda só um código embaralhado (hash), o link aparece uma única vez e pode ser trocado ou desativado. Usuário desativado perde o link na hora.
+- Quem atualiza é o Google ou a Apple, e pode levar algumas horas. Para o que é urgente, vale o que está no sistema.
+
+### Instalar no celular
+O sistema pode ser instalado como app, sem loja: no Android, menu ⋮ → "Instalar app"; no iPhone, Compartilhar → "Adicionar à Tela de Início". As instruções também estão em Configurações → Minha conta. De propósito, nenhuma tela fica guardada para uso offline, porque os dados são sigilosos.
+
 ## Variáveis de ambiente
 
 ### Backend (Render → serviço *Agenda-Inteligente* → Environment)
@@ -54,6 +69,7 @@ A chave nunca fica no código nem no repositório: fica só no banco de dados, e
 | `SETUP_TOKEN` | só na instalação | Código pedido na tela `/setup` para criar o primeiro administrador. Pode ser apagado depois. |
 | `CORS_ORIGINS` | não | Sites que podem chamar a API. Padrão: `https://agenda-inteligente.vercel.app,http://localhost:3000`. |
 | `JWT_EXPIRES_IN` | não | Duração do login. Padrão: `12h`. |
+| `FRONTEND_URL` | não | Endereço das telas, usado nos links dos eventos da agenda. Padrão: o primeiro de `CORS_ORIGINS`. |
 
 No Render, ao adicionar `JWT_SECRET` e `SETUP_TOKEN`, use o botão **Generate** para gerar valores aleatórios.
 
@@ -133,5 +149,6 @@ O GitHub Actions roda os testes do backend e o build do frontend em todo pull re
 
 - [x] **Fase 0 — Base:** segurança, novo modelo de dados, reorganização, testes.
 - [x] **Fase 1 — Uso diário:** prazos em dias úteis (CPC art. 219, recesso e feriados), agenda, honorários com parcelas, Pix com QR Code e recibos.
-- [ ] **Fase 2 — Produtividade:** avisos por e-mail/WhatsApp, cobrança com confirmação automática (Asaas ou API Pix do banco), Google Agenda, documentos anexados, modelos de documentos, app instalável no celular.
+- [x] **Fase 2A — Sem serviços externos:** modelos de documentos, agenda no Google Agenda/iPhone, app instalável no celular.
+- [ ] **Fase 2B — Com serviços externos:** avisos por e-mail/WhatsApp, documentos anexados (armazenamento de arquivos), cobrança com confirmação automática (Asaas ou API Pix do banco).
 - [ ] **Fase 3 — Automação:** intimações pelo DJEN, andamentos pelo DataJud, relatórios financeiros e repasses.

@@ -255,3 +255,12 @@ export function lerValor(texto) {
 
 // Número -> "1234,56" para preencher campo de valor.
 export const valorParaCampo = (n) => (n === null || n === undefined || n === '' ? '' : String(Number(n).toFixed(2)).replace('.', ','));
+
+export const CATEGORIAS_MODELO = {
+  procuracao: 'Procuração',
+  contrato: 'Contrato',
+  declaracao: 'Declaração',
+  peticao: 'Petição',
+  notificacao: 'Notificação',
+  outro: 'Outro',
+};

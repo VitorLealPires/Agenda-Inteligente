@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useState } from 'react';
 import styled from 'styled-components';
-import { Pencil, Plus, Trash2, MessageCircle } from 'lucide-react';
+import { Pencil, Plus, Trash2, MessageCircle, FileText } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import {
@@ -95,6 +95,7 @@ export default function ClientePage() {
         )}
         acoes={(
           <>
+            <LinkBotao href={`/documentos/gerar?cliente=${id}`} $variante="outline"><FileText size={16} /> Documento</LinkBotao>
             <LinkBotao href={`/clientes/${id}/editar`} $variante="outline"><Pencil size={16} /> Editar</LinkBotao>
             {podeExcluir && (
               <Button variant="outline" onClick={excluir}><Trash2 size={16} /> Excluir</Button>

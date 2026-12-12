@@ -4,9 +4,13 @@ import LayoutClient from "@/components/layout/LayoutClient";
 const inter = Inter({ subsets: ["latin"] });
 
 export const metadata = {
-  title: "Sistema de Cadastro de Clientes",
-  description: "Sistema para gerenciamento de clientes jurídicos",
-  generator: "v0.dev",
+  title: "Agenda Inteligente",
+  description: "Gestão de clientes, processos e prazos do escritório de advocacia",
+};
+
+export const viewport = {
+  width: "device-width",
+  initialScale: 1,
 };
 
 export default function RootLayout({ children }) {
@@ -18,4 +22,3 @@ export default function RootLayout({ children }) {
     </html>
   );
 }
-

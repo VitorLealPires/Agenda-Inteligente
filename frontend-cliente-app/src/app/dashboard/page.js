@@ -1,380 +1,187 @@
-"use client";
+'use client';
 
-import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
-import Link from "next/link";
-import styled from "styled-components";
-import {
-  Users,
-  Scale,
-  DollarSign,
-  FileText,
-  UserPlus,
-  PlusCircle,
-  ArrowRight,
-  TrendingUp,
-} from "lucide-react";
-import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
+import Link from 'next/link';
+import styled from 'styled-components';
+import { Users, Scale, UserPlus, Wallet, Plus } from 'lucide-react';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Alerta, Carregando, Etiqueta, Vazio, TOM_STATUS_PROCESSO } from '@/components/ui/feedback';
+import { CabecalhoPagina, Conteudo, LinkBotao } from '@/components/ui/pagina';
+import { useAuth } from '@/lib/auth';
+import { api } from '@/lib/api';
+import { useCarregar } from '@/lib/hooks';
+import { AREAS, STATUS_PROCESSO, formatarData, formatarMoeda } from '@/lib/formatos';
 
-const DashboardContainer = styled.div`
-  display: flex;
-  flex-direction: column;
-  gap: 1.5rem;
-  max-width: 1200px;
-  margin: 0 auto;
-  padding-bottom: 2rem;
+const Indicadores = styled.div`
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 1rem;
+  margin-bottom: 1.5rem;
 `;
 
-const HeaderSection = styled.div`
+const Indicador = styled(Card)`
+  padding: 1.25rem;
   display: flex;
-  justify-content: space-between;
+  gap: 1rem;
   align-items: center;
-  flex-wrap: wrap;
+
+  .icone {
+    width: 44px;
+    height: 44px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--accent);
+    color: var(--primary);
+    flex-shrink: 0;
+  }
+  .valor { font-size: 1.5rem; font-weight: 700; line-height: 1.2; }
+  .rotulo { font-size: 0.85rem; color: var(--texto-suave); }
+`;
+
+const Colunas = styled.div`
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
   gap: 1rem;
 `;
 
-const TitleGroup = styled.div`
-  h1 {
-    font-size: 1.75rem;
-    font-weight: 700;
-    color: var(--foreground);
+const Lista = styled.ul`
+  list-style: none;
+  li {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.7rem 0;
+    border-bottom: 1px solid var(--border);
+    &:last-child { border-bottom: none; }
   }
-  p {
-    font-size: 0.95rem;
-    color: var(--foreground);
-    opacity: 0.7;
-  }
+  .titulo { font-weight: 500; }
+  .sub { font-size: 0.8rem; color: var(--texto-suave); }
 `;
 
-const ActionButtons = styled.div`
-  display: flex;
-  gap: 0.75rem;
-`;
-
-const StatsGrid = styled.div`
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 1rem;
-`;
-
-const StatCard = styled(Card)`
-  position: relative;
-  overflow: hidden;
-`;
-
-const StatContent = styled.div`
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-`;
-
-const StatText = styled.div`
+const Barras = styled.div`
   display: flex;
   flex-direction: column;
+  gap: 0.6rem;
+  .linha { display: grid; grid-template-columns: 120px 1fr 32px; gap: 0.5rem; align-items: center; font-size: 0.85rem; }
+  .trilho { background: var(--secondary); border-radius: 4px; height: 10px; overflow: hidden; }
+  .barra { background: var(--primary); height: 100%; border-radius: 4px; }
+  .total { text-align: right; font-weight: 600; }
 `;
 
-const StatLabel = styled.span`
-  font-size: 0.875rem;
-  color: var(--foreground);
-  opacity: 0.7;
-  font-weight: 500;
-`;
-
-const StatValue = styled.span`
-  font-size: 1.75rem;
-  font-weight: 700;
-  color: var(--foreground);
-  margin-top: 0.25rem;
-`;
-
-const StatIconWrapper = styled.div`
-  width: 48px;
-  height: 48px;
-  border-radius: 12px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background-color: ${(props) => props.$bg || "var(--accent)"};
-  color: ${(props) => props.$color || "var(--primary)"};
-`;
-
-const TablesGrid = styled.div`
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 1.5rem;
-
-  @media (max-width: 900px) {
-    grid-template-columns: 1fr;
-  }
-`;
-
-const SimpleList = styled.div`
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-`;
-
-const ListItem = styled.div`
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 0.75rem;
-  background-color: var(--card-background);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  transition: all 0.2s;
-
-  &:hover {
-    background-color: var(--accent);
-  }
-`;
-
-const ItemInfo = styled.div`
-  display: flex;
-  flex-direction: column;
-  strong {
-    font-size: 0.95rem;
-  }
-  span {
-    font-size: 0.8rem;
-    opacity: 0.7;
-  }
-`;
+function saudacao() {
+  const h = new Date().getHours();
+  if (h < 12) return 'Bom dia';
+  if (h < 18) return 'Boa tarde';
+  return 'Boa noite';
+}
 
 export default function DashboardPage() {
-  const router = useRouter();
-  const [loading, setLoading] = useState(true);
-  const [stats, setStats] = useState({
-    totalClientes: 0,
-    totalAcoes: 0,
-    totalHonorarios: 0,
-    mediaHonorarios: 0,
-    ultimosClientes: [],
-    ultimasAcoes: [],
-  });
-
-  useEffect(() => {
-    const token = localStorage.getItem("token");
-    if (!token) {
-      router.push("/login");
-      return;
-    }
-
-    const carregarDados = async () => {
-      try {
-        setLoading(true);
-        const headers = { Authorization: `Bearer ${token}` };
-
-        const [resClientes, resAcoes] = await Promise.all([
-          fetch(`${process.env.NEXT_PUBLIC_API_URL}/clientes`, { headers }),
-          fetch(`${process.env.NEXT_PUBLIC_API_URL}/acoes`, { headers }),
-        ]);
-
-        const clientes = resClientes.ok ? await resClientes.json() : [];
-        const acoes = resAcoes.ok ? await resAcoes.json() : [];
-
-        const totalClientes = Array.isArray(clientes) ? clientes.length : 0;
-        const totalAcoes = Array.isArray(acoes) ? acoes.length : 0;
-
-        const totalHonorarios = Array.isArray(acoes)
-          ? acoes.reduce((acc, acao) => acc + (Number(acao.honorarios?.valor) || 0), 0)
-          : 0;
-
-        const mediaHonorarios =
-          totalAcoes > 0 ? totalHonorarios / totalAcoes : 0;
-
-        const ultimosClientes = Array.isArray(clientes)
-          ? [...clientes].reverse().slice(0, 5)
-          : [];
-
-        const ultimasAcoes = Array.isArray(acoes)
-          ? [...acoes].reverse().slice(0, 5)
-          : [];
-
-        setStats({
-          totalClientes,
-          totalAcoes,
-          totalHonorarios,
-          mediaHonorarios,
-          ultimosClientes,
-          ultimasAcoes,
-        });
-      } catch (err) {
-        console.error("Erro ao carregar dados do dashboard:", err);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    carregarDados();
-  }, [router]);
+  const { usuario } = useAuth();
+  const { dados, carregando, erro } = useCarregar(() => api('/painel/resumo'), []);
+  const primeiroNome = usuario?.nome?.split(' ')[0];
+  const maiorArea = Math.max(1, ...(dados?.processosPorArea || []).map((a) => a.total));
 
   return (
-    <DashboardContainer>
-      <HeaderSection>
-        <TitleGroup>
-          <h1>Painel Principal</h1>
-          <p>Visão geral de clientes, ações e honorários</p>
-        </TitleGroup>
+    <Conteudo>
+      <CabecalhoPagina
+        titulo={`${saudacao()}, ${primeiroNome}!`}
+        subtitulo="Resumo do escritório"
+        acoes={(
+          <>
+            <LinkBotao href="/clientes/novo" $variante="outline"><UserPlus size={16} /> Novo cliente</LinkBotao>
+            <LinkBotao href="/processos/novo"><Plus size={16} /> Novo processo</LinkBotao>
+          </>
+        )}
+      />
 
-        <ActionButtons>
-          <Link href="/clientes/cadastrar">
-            <Button size="sm">
-              <UserPlus size={16} />
-              Novo Cliente
-            </Button>
-          </Link>
-          <Link href="/acoes/cadastrar">
-            <Button size="sm" variant="outline">
-              <PlusCircle size={16} />
-              Nova Ação
-            </Button>
-          </Link>
-        </ActionButtons>
-      </HeaderSection>
+      <Alerta tipo="erro">{erro?.message}</Alerta>
+      {carregando && !dados && <Carregando />}
 
-      <StatsGrid>
-        <StatCard>
-          <CardContent className="pt-6">
-            <StatContent>
-              <StatText>
-                <StatLabel>Total de Clientes</StatLabel>
-                <StatValue>{loading ? "..." : stats.totalClientes}</StatValue>
-              </StatText>
-              <StatIconWrapper $bg="#dbeafe" $color="#2563eb">
-                <Users size={24} />
-              </StatIconWrapper>
-            </StatContent>
-          </CardContent>
-        </StatCard>
+      {dados && (
+        <>
+          <Indicadores>
+            <Indicador>
+              <div className="icone"><Users size={22} /></div>
+              <div><div className="valor">{dados.totalClientes}</div><div className="rotulo">Clientes</div></div>
+            </Indicador>
+            <Indicador>
+              <div className="icone"><Scale size={22} /></div>
+              <div><div className="valor">{dados.processosAtivos}</div><div className="rotulo">Processos ativos</div></div>
+            </Indicador>
+            <Indicador>
+              <div className="icone"><UserPlus size={22} /></div>
+              <div><div className="valor">{dados.prospectos}</div><div className="rotulo">Prospectos (sem contrato)</div></div>
+            </Indicador>
+            <Indicador>
+              <div className="icone"><Wallet size={22} /></div>
+              <div>
+                <div className="valor">{formatarMoeda(dados.honorariosContratadosAtivos)}</div>
+                <div className="rotulo">Honorários fixos contratados (ativos)</div>
+              </div>
+            </Indicador>
+          </Indicadores>
 
-        <StatCard>
-          <CardContent className="pt-6">
-            <StatContent>
-              <StatText>
-                <StatLabel>Total de Ações</StatLabel>
-                <StatValue>{loading ? "..." : stats.totalAcoes}</StatValue>
-              </StatText>
-              <StatIconWrapper $bg="#fef3c7" $color="#d97706">
-                <Scale size={24} />
-              </StatIconWrapper>
-            </StatContent>
-          </CardContent>
-        </StatCard>
+          <Colunas>
+            <Card>
+              <CardHeader><CardTitle>Processos movimentados recentemente</CardTitle></CardHeader>
+              <CardContent>
+                {dados.ultimosProcessos.length === 0 ? (
+                  <Vazio acao={<LinkBotao href="/processos/novo">Cadastrar processo</LinkBotao>}>Nenhum processo ainda.</Vazio>
+                ) : (
+                  <Lista>
+                    {dados.ultimosProcessos.map((p) => (
+                      <li key={p._id}>
+                        <div>
+                          <Link href={`/processos/${p._id}`} className="titulo link">{p.titulo}</Link>
+                          <div className="sub">{p.cliente?.nome} · {AREAS[p.area]}</div>
+                        </div>
+                        <Etiqueta $tom={TOM_STATUS_PROCESSO[p.status]}>{STATUS_PROCESSO[p.status]}</Etiqueta>
+                      </li>
+                    ))}
+                  </Lista>
+                )}
+              </CardContent>
+            </Card>
 
-        <StatCard>
-          <CardContent className="pt-6">
-            <StatContent>
-              <StatText>
-                <StatLabel>Honorários Totais</StatLabel>
-                <StatValue>
-                  {loading
-                    ? "..."
-                    : `R$ ${stats.totalHonorarios.toLocaleString("pt-BR", {
-                        minimumFractionDigits: 2,
-                        maximumFractionDigits: 2,
-                      })}`}
-                </StatValue>
-              </StatText>
-              <StatIconWrapper $bg="#dcfce7" $color="#16a34a">
-                <DollarSign size={24} />
-              </StatIconWrapper>
-            </StatContent>
-          </CardContent>
-        </StatCard>
+            <Card>
+              <CardHeader><CardTitle>Últimos clientes cadastrados</CardTitle></CardHeader>
+              <CardContent>
+                {dados.ultimosClientes.length === 0 ? (
+                  <Vazio acao={<LinkBotao href="/clientes/novo">Cadastrar cliente</LinkBotao>}>Nenhum cliente ainda.</Vazio>
+                ) : (
+                  <Lista>
+                    {dados.ultimosClientes.map((c) => (
+                      <li key={c._id}>
+                        <Link href={`/clientes/${c._id}`} className="titulo link">{c.nome}</Link>
+                        <span className="sub">{formatarData(c.createdAt)}</span>
+                      </li>
+                    ))}
+                  </Lista>
+                )}
+              </CardContent>
+            </Card>
 
-        <StatCard>
-          <CardContent className="pt-6">
-            <StatContent>
-              <StatText>
-                <StatLabel>Média por Ação</StatLabel>
-                <StatValue>
-                  {loading
-                    ? "..."
-                    : `R$ ${stats.mediaHonorarios.toLocaleString("pt-BR", {
-                        minimumFractionDigits: 2,
-                        maximumFractionDigits: 2,
-                      })}`}
-                </StatValue>
-              </StatText>
-              <StatIconWrapper $bg="#f3e8ff" $color="#9333ea">
-                <TrendingUp size={24} />
-              </StatIconWrapper>
-            </StatContent>
-          </CardContent>
-        </StatCard>
-      </StatsGrid>
-
-      <TablesGrid>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between">
-            <CardTitle className="text-lg">Últimos Clientes</CardTitle>
-            <Link href="/clientes" className="text-sm text-blue-600 hover:underline flex items-center gap-1">
-              Ver todos <ArrowRight size={14} />
-            </Link>
-          </CardHeader>
-          <CardContent>
-            {loading ? (
-              <p className="text-sm text-muted-foreground">Carregando...</p>
-            ) : stats.ultimosClientes.length === 0 ? (
-              <p className="text-sm text-muted-foreground">Nenhum cliente cadastrado.</p>
-            ) : (
-              <SimpleList>
-                {stats.ultimosClientes.map((cliente) => (
-                  <Link href={`/clientes/${cliente._id}`} key={cliente._id}>
-                    <ListItem>
-                      <ItemInfo>
-                        <strong>{cliente.nome}</strong>
-                        <span>CPF: {cliente.cpf}</span>
-                      </ItemInfo>
-                      <span className="text-xs text-muted-foreground">
-                        {Array.isArray(cliente.telefones) && cliente.telefones.length > 0
-                          ? cliente.telefones[0]
-                          : cliente.telefone || "Sem telefone"}
-                      </span>
-                    </ListItem>
-                  </Link>
-                ))}
-              </SimpleList>
+            {dados.processosPorArea.length > 0 && (
+              <Card>
+                <CardHeader><CardTitle>Processos ativos por área</CardTitle></CardHeader>
+                <CardContent>
+                  <Barras>
+                    {dados.processosPorArea.map((a) => (
+                      <div className="linha" key={a.area}>
+                        <span>{AREAS[a.area] || a.area}</span>
+                        <div className="trilho"><div className="barra" style={{ width: `${(a.total / maiorArea) * 100}%` }} /></div>
+                        <span className="total">{a.total}</span>
+                      </div>
+                    ))}
+                  </Barras>
+                </CardContent>
+              </Card>
             )}
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between">
-            <CardTitle className="text-lg">Últimas Ações</CardTitle>
-            <Link href="/acoes" className="text-sm text-blue-600 hover:underline flex items-center gap-1">
-              Ver todas <ArrowRight size={14} />
-            </Link>
-          </CardHeader>
-          <CardContent>
-            {loading ? (
-              <p className="text-sm text-muted-foreground">Carregando...</p>
-            ) : stats.ultimasAcoes.length === 0 ? (
-              <p className="text-sm text-muted-foreground">Nenhuma ação cadastrada.</p>
-            ) : (
-              <SimpleList>
-                {stats.ultimasAcoes.map((acao) => (
-                  <Link href={`/acoes/editar/${acao._id}`} key={acao._id}>
-                    <ListItem>
-                      <ItemInfo>
-                        <strong>{acao.tipoAcao}</strong>
-                        <span>Advogado: {acao.advogado}</span>
-                      </ItemInfo>
-                      <span className="text-xs font-semibold text-green-700">
-                        R$ {(Number(acao.honorarios?.valor) || 0).toLocaleString("pt-BR", {
-                          minimumFractionDigits: 2,
-                        })}
-                      </span>
-                    </ListItem>
-                  </Link>
-                ))}
-              </SimpleList>
-            )}
-          </CardContent>
-        </Card>
-      </TablesGrid>
-    </DashboardContainer>
+          </Colunas>
+        </>
+      )}
+    </Conteudo>
   );
 }

@@ -45,11 +45,11 @@ const getVariantStyles = (variant) => {
       `
     case "danger":
       return css`
-        background-color: #e53e3e;
+        background-color: var(--erro);
         color: white;
         
         &:hover:not(:disabled) {
-          background-color: #c53030;
+          opacity: 0.9;
         }
       `
     default:
@@ -82,7 +82,11 @@ const getSizeStyles = (size) => {
   }
 }
 
-export const Button = styled.button`
+const PROPS_INTERNAS = new Set(['variant', 'size', 'fullWidth']);
+
+export const Button = styled.button.withConfig({
+  shouldForwardProp: (prop) => !PROPS_INTERNAS.has(prop),
+})`
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -106,8 +110,7 @@ export const Button = styled.button`
     cursor: not-allowed;
   }
   
-  & > svg {
-    margin-right: ${(props) => (props.children ? "0.5rem" : "0")};
-  }
+  gap: 0.5rem;
+  white-space: nowrap;
 `
 

@@ -3,7 +3,7 @@
 import styled from "styled-components"
 
 export const FormGroup = styled.div`
-  margin-bottom: 1.5rem;
+  margin-bottom: 1rem;
 `
 
 export const Label = styled.label`
@@ -34,6 +34,10 @@ export const Input = styled.input`
     opacity: 0.5;
     cursor: not-allowed;
   }
+
+  &[aria-invalid='true'] {
+    border-color: var(--erro);
+  }
 `
 
 export const Select = styled.select`
@@ -56,6 +60,10 @@ export const Select = styled.select`
   &:disabled {
     opacity: 0.5;
     cursor: not-allowed;
+  }
+
+  &[aria-invalid='true'] {
+    border-color: var(--erro);
   }
 `
 
@@ -81,6 +89,10 @@ export const Textarea = styled.textarea`
     opacity: 0.5;
     cursor: not-allowed;
   }
+
+  &[aria-invalid='true'] {
+    border-color: var(--erro);
+  }
 `
 
 export const HelperText = styled.p`
@@ -93,6 +105,6 @@ export const HelperText = styled.p`
 export const ErrorText = styled.p`
   font-size: 0.75rem;
   margin-top: 0.25rem;
-  color: #e53e3e;
+  color: var(--erro);
 `
 

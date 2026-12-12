@@ -6,31 +6,46 @@ const GlobalStyle = createGlobalStyle`
   :root {
     --background: #ffffff;
     --foreground: #1a1a1a;
-    --card-background: #f8f9fa;
-    --primary: #0070f3;
+    --texto-suave: #5f6b7a;
+    --card-background: #f8f9fb;
+    --primary: #1d4ed8;
     --primary-foreground: #ffffff;
-    --secondary: #f5f5f5;
+    --secondary: #f1f3f6;
     --secondary-foreground: #1a1a1a;
-    --accent: #e6f0ff;
+    --accent: #e8efff;
     --border: #e2e8f0;
-    --input: #e2e8f0;
-    --ring: #0070f3;
+    --input: #d5dce6;
+    --ring: #1d4ed8;
+    --erro: #c53030;
+    --erro-fundo: #fdecec;
+    --sucesso: #1f7a43;
+    --sucesso-fundo: #e5f6ec;
+    --aviso: #92600a;
+    --aviso-fundo: #fdf3dc;
     --radius: 0.5rem;
     --header-height: 60px;
+    --sidebar-width: 250px;
   }
 
   .dark {
-    --background: #121212;
-    --foreground: #f8f9fa;
-    --card-background: #1e1e1e;
-    --primary: #0070f3;
-    --primary-foreground: #ffffff;
-    --secondary: #2d2d2d;
-    --secondary-foreground: #f8f9fa;
-    --accent: #1a365d;
-    --border: #2d2d2d;
-    --input: #2d2d2d;
-    --ring: #0070f3;
+    --background: #121417;
+    --foreground: #f1f3f5;
+    --texto-suave: #9aa5b4;
+    --card-background: #1b1e23;
+    --primary: #5b8cff;
+    --primary-foreground: #0b1020;
+    --secondary: #262a31;
+    --secondary-foreground: #f1f3f5;
+    --accent: #1c2a4a;
+    --border: #2b3038;
+    --input: #363c46;
+    --ring: #5b8cff;
+    --erro: #ff7b7b;
+    --erro-fundo: #3a1d1d;
+    --sucesso: #6fd49a;
+    --sucesso-fundo: #173323;
+    --aviso: #f4c66b;
+    --aviso-fundo: #3a2e14;
   }
 
   * {
@@ -52,10 +67,19 @@ const GlobalStyle = createGlobalStyle`
     text-decoration: none;
   }
 
+  a.link {
+    color: var(--primary);
+    &:hover { text-decoration: underline; }
+  }
+
   button, input, select, textarea {
     font-family: inherit;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
   }
 `
 
 export default GlobalStyle
-

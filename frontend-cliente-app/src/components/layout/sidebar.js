@@ -1,143 +1,159 @@
-"use client";
+'use client';
 
-import { useEffect, useState } from "react";
-import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import styled from "styled-components";
-import { Home, Users, UserPlus, FileText, Settings, LogOut, Gavel, PlusCircle } from "lucide-react";
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import styled from 'styled-components';
+import {
+  LayoutDashboard, Users, Scale, Settings, LogOut, X,
+} from 'lucide-react';
+import { useAuth } from '@/lib/auth';
+import { PAPEIS } from '@/lib/formatos';
 
-const SidebarContainer = styled.aside`
-  width: 250px;
+const Fundo = styled.div`
+  display: none;
+  @media (max-width: 768px) {
+    display: ${({ $aberto }) => ($aberto ? 'block' : 'none')};
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.4);
+    z-index: 25;
+  }
+`;
+
+const Container = styled.aside`
+  width: var(--sidebar-width);
   height: 100vh;
   background-color: var(--card-background);
   border-right: 1px solid var(--border);
   position: fixed;
   left: 0;
   top: 0;
-  z-index: 20;
-  transition: transform 0.3s ease;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  transition: transform 0.25s ease;
 
   @media (max-width: 768px) {
-    transform: translateX(-100%);
-    &.open {
-      transform: translateX(0);
-    }
+    transform: translateX(${({ $aberto }) => ($aberto ? '0' : '-100%')});
+    box-shadow: ${({ $aberto }) => ($aberto ? '0 0 24px rgba(0,0,0,0.25)' : 'none')};
   }
 `;
 
 const Logo = styled.div`
-  height: var(--header-height);
+  min-height: var(--header-height);
   display: flex;
   align-items: center;
-  padding: 0 1.5rem;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.75rem 1.25rem;
   border-bottom: 1px solid var(--border);
   font-weight: 700;
-  font-size: 1.25rem;
+  font-size: 1.05rem;
+  line-height: 1.2;
   color: var(--primary);
-`;
 
-const NavMenu = styled.nav`
-  padding: 1.5rem 0;
-`;
-
-const NavItem = styled.div`
-  padding: 0.75rem 1.5rem;
-  margin-bottom: 0.25rem;
-  display: flex;
-  align-items: center;
-  color: ${(props) => (props.active === "true" ? "var(--primary)" : "var(--foreground)")};
-  background-color: ${(props) => (props.active === "true" ? "var(--accent)" : "transparent")};
-  border-left: ${(props) => (props.active === "true" ? "3px solid var(--primary)" : "3px solid transparent")};
-  transition: all 0.2s;
-
-  &:hover {
-    background-color: var(--accent);
+  button {
+    display: none;
+    background: none;
+    border: none;
+    color: var(--foreground);
+    cursor: pointer;
+    @media (max-width: 768px) { display: flex; }
   }
 `;
 
-const NavIcon = styled.span`
-  margin-right: 0.75rem;
-  display: flex;
-  align-items: center;
+const Menu = styled.nav`
+  padding: 1rem 0;
+  flex: 1;
+  overflow-y: auto;
 `;
 
-const Footer = styled.div`
-  position: absolute;
-  bottom: 0;
-  width: 100%;
-  padding: 1rem 1.5rem;
+const ItemMenu = styled(Link)`
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.7rem 1.25rem;
+  margin-bottom: 0.125rem;
+  font-size: 0.95rem;
+  color: ${({ $ativo }) => ($ativo ? 'var(--primary)' : 'var(--foreground)')};
+  background-color: ${({ $ativo }) => ($ativo ? 'var(--accent)' : 'transparent')};
+  border-left: 3px solid ${({ $ativo }) => ($ativo ? 'var(--primary)' : 'transparent')};
+  font-weight: ${({ $ativo }) => ($ativo ? 600 : 400)};
+  &:hover { background-color: var(--accent); }
+`;
+
+const Rodape = styled.div`
   border-top: 1px solid var(--border);
+  padding: 0.75rem 0;
 `;
 
-const FooterItem = styled.div`
+const Perfil = styled.div`
+  padding: 0.5rem 1.25rem 0.75rem;
+  font-size: 0.85rem;
+  strong { display: block; }
+  span { color: var(--texto-suave); font-size: 0.8rem; }
+`;
+
+const BotaoSair = styled.button`
   display: flex;
   align-items: center;
-  padding: 0.75rem 0;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.7rem 1.25rem;
+  background: none;
+  border: none;
   color: var(--foreground);
+  font-size: 0.95rem;
   cursor: pointer;
-
-  &:hover {
-    color: var(--primary);
-  }
+  &:hover { color: var(--erro); }
 `;
 
-export default function Sidebar() {
-  const [isClient, setIsClient] = useState(false);
-  const [pathname, setPathname] = useState("");
-  const router = useRouter();
+const ITENS = [
+  { icone: LayoutDashboard, rotulo: 'Painel', href: '/dashboard' },
+  { icone: Users, rotulo: 'Clientes', href: '/clientes' },
+  { icone: Scale, rotulo: 'Processos', href: '/processos' },
+];
 
-  useEffect(() => {
-    setIsClient(true);
-    setPathname(window.location.pathname);
-  }, []);
-
-  const handleLogout = () => {
-    localStorage.removeItem("token");
-    router.push("/login");
-  };
-
-  const navItems = [
-    { icon: <Home size={20} />, label: "Dashboard", path: "/dashboard" },
-    { icon: <Users size={20} />, label: "Clientes", path: "/clientes" },
-    { icon: <UserPlus size={20} />, label: "Cadastrar Cliente", path: "/clientes/cadastrar" },
-    { icon: <Gavel size={20} />, label: "Listar Ações", path: "/acoes" },
-    { icon: <PlusCircle size={20} />, label: "Cadastrar Ação", path: "/acoes/cadastrar" },
-    { icon: <FileText size={20} />, label: "Relatórios", path: "/relatorios" },
-  ];
-
-  if (!isClient) return null;
+export default function Sidebar({ aberto, onFechar }) {
+  const pathname = usePathname();
+  const { usuario, escritorio, sair } = useAuth();
+  const ativo = (href) => pathname === href || pathname.startsWith(`${href}/`);
 
   return (
-    <SidebarContainer>
-      <Logo>{isClient ? "Mauricio Advocacia" : ""}</Logo>
+    <>
+      <Fundo $aberto={aberto} onClick={onFechar} />
+      <Container $aberto={aberto} aria-label="Menu principal">
+        <Logo>
+          <span>{escritorio?.nome || 'Agenda Inteligente'}</span>
+          <button type="button" onClick={onFechar} aria-label="Fechar menu">
+            <X size={20} />
+          </button>
+        </Logo>
 
-      <NavMenu>
-        {navItems.map((item) => (
-          <Link href={item.path} key={item.path} passHref>
-            <NavItem active={pathname === item.path ? "true" : "false"}>
-              <NavIcon>{item.icon}</NavIcon>
-              {item.label}
-            </NavItem>
-          </Link>
-        ))}
-      </NavMenu>
+        <Menu>
+          {ITENS.map(({ icone: Icone, rotulo, href }) => (
+            <ItemMenu key={href} href={href} $ativo={ativo(href)}>
+              <Icone size={20} />
+              {rotulo}
+            </ItemMenu>
+          ))}
+        </Menu>
 
-      <Footer>
-        <Link href="/configuracoes">
-          <FooterItem>
-            <NavIcon>
-              <Settings size={20} />
-            </NavIcon>
+        <Rodape>
+          <Perfil>
+            <strong>{usuario?.nome}</strong>
+            <span>{PAPEIS[usuario?.papel]}</span>
+          </Perfil>
+          <ItemMenu href="/configuracoes" $ativo={ativo('/configuracoes')}>
+            <Settings size={20} />
             Configurações
-          </FooterItem>
-        </Link>
-        <FooterItem onClick={handleLogout}>
-          <NavIcon>
+          </ItemMenu>
+          <BotaoSair type="button" onClick={sair}>
             <LogOut size={20} />
-          </NavIcon>
-          Sair
-        </FooterItem>
-      </Footer>
-    </SidebarContainer>
+            Sair
+          </BotaoSair>
+        </Rodape>
+      </Container>
+    </>
   );
 }

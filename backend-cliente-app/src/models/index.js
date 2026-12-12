@@ -10,4 +10,6 @@ module.exports = {
   Documento: require('./Documento'),
   Anotacao: require('./Anotacao'),
   Auditoria: require('./Auditoria'),
+  Feriado: require('./Feriado'),
+  Contador: require('./Contador'),
 };

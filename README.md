@@ -1,6 +1,6 @@
 # Agenda Inteligente
 
-Sistema de gestão para escritório de advocacia: clientes, processos, honorários, atendimentos e, nas próximas fases, prazos, agenda, financeiro e intimações automáticas.
+Sistema de gestão para escritório de advocacia: clientes, processos, prazos em dias úteis, agenda, honorários com parcelas, cobrança por Pix e recibos. Nas próximas fases: avisos, documentos e intimações automáticas.
 
 ## Como está organizado
 
@@ -11,6 +11,37 @@ Sistema de gestão para escritório de advocacia: clientes, processos, honorári
 | Banco de dados | — | MongoDB | MongoDB Atlas |
 
 Cada commit no `main` publica sozinho: a Vercel atualiza o frontend e o Render atualiza a API.
+
+## O que o sistema faz
+
+### Prazos
+- Calcula o vencimento em **dias úteis** (CPC arts. 219, 220 e 224): a contagem começa no primeiro dia útil depois da publicação, e um vencimento em dia sem expediente passa para o próximo dia útil.
+- Se a data informada for a de **disponibilização** no DJe, a publicação é considerada no dia útil seguinte (Lei 11.419, art. 4º, § 3º).
+- Pula fins de semana, feriados nacionais (inclusive Carnaval, Sexta-feira Santa e Corpus Christi) e o **recesso de 20/12 a 20/01**.
+- Opções: prazo em dobro, prazo em dias corridos e vencimento informado à mão.
+- A tela mostra o passo a passo do cálculo (dias pulados e o motivo de cada um). **Confira sempre:** o cálculo ajuda, mas a responsabilidade pelo prazo continua sendo do advogado.
+
+### Feriados (Configurações → Feriados)
+- Feriados opcionais que cada tribunal adota ou não: Quarta-feira de Cinzas, Quinta-feira Santa, Dia do Advogado (11/08), Dia do Servidor (28/10), Todos os Santos (01/11) e Dia da Justiça (08/12).
+- Feriados estaduais, municipais e do tribunal, de uma vez ou todo ano.
+- Se faltar um feriado, o prazo calculado sai **antes** do real, nunca depois. Alterar feriados não muda prazos já cadastrados: para recalcular, abra o prazo e salve de novo.
+
+### Agenda
+- Audiências, reuniões, perícias e outros compromissos, ligados a um processo ou cliente.
+- Calendário do mês com feriados, prazos e compromissos juntos.
+
+### Financeiro, Pix e recibos
+- Honorários, consultas, despesas e outros lançamentos, com vencimento e situação (em aberto, atrasado, pago).
+- **Gerar parcelas:** entrada opcional mais N parcelas mensais a partir do contrato do processo.
+- **Pix:** cada parcela gera um QR Code e um "copia e cola" com o valor já preenchido, na chave do advogado que recebe. Há um botão para mandar a cobrança pelo WhatsApp do cliente.
+- O Pix é **estático**: o dinheiro vai direto para a conta do advogado, sem taxas, mas o sistema não sabe sozinho que o cliente pagou. Quem confere no banco clica em **Recebido**.
+- Formas de pagamento: Pix, espécie (dinheiro), transferência, boleto, cartão, cheque.
+- **Recibo** numerado por ano (1/2026, 2/2026…), com valor por extenso, pronto para imprimir ou salvar em PDF. Um pagamento desfeito nunca tem o número reaproveitado.
+
+#### Cadastrar a chave Pix
+Cada advogado cadastra a própria chave em **Configurações → Minha conta → Dados para receber pagamentos**: CPF, tipo e valor da chave, nome e cidade (como aparecem no banco). Salvar pede a senha e fica registrado no histórico. O botão **Testar QR Code (R$ 1,00)** gera um Pix de teste para conferir no app do banco.
+
+A chave nunca fica no código nem no repositório: fica só no banco de dados, e só o próprio usuário vê.
 
 ## Variáveis de ambiente
 
@@ -48,8 +79,8 @@ A instalação só funciona enquanto não existir nenhum usuário. Depois disso,
 | Papel | Pode |
 |---|---|
 | Administrador | Tudo, inclusive cadastrar usuários, alterar o escritório e ver o histórico. |
-| Advogado(a) | Clientes, processos e anotações; pode excluir registros. |
-| Assistente | Cadastra e consulta, mas não exclui (secretária, estagiário). |
+| Advogado(a) | Clientes, processos, prazos, agenda e financeiro; pode excluir registros e desfazer pagamentos. |
+| Assistente | Cadastra, consulta e registra pagamentos, mas não exclui nem desfaz (secretária, estagiário). |
 
 ## Rodando no seu computador
 
@@ -101,6 +132,6 @@ O GitHub Actions roda os testes do backend e o build do frontend em todo pull re
 ## Roteiro
 
 - [x] **Fase 0 — Base:** segurança, novo modelo de dados, reorganização, testes.
-- [ ] **Fase 1 — Uso diário:** prazos com contagem em dias úteis (CPC art. 219, recesso e feriados), agenda de audiências e compromissos, honorários com parcelas.
-- [ ] **Fase 2 — Produtividade:** avisos por e-mail/WhatsApp, Google Agenda, documentos anexados, modelos de documentos, app instalável no celular.
+- [x] **Fase 1 — Uso diário:** prazos em dias úteis (CPC art. 219, recesso e feriados), agenda, honorários com parcelas, Pix com QR Code e recibos.
+- [ ] **Fase 2 — Produtividade:** avisos por e-mail/WhatsApp, cobrança com confirmação automática (Asaas ou API Pix do banco), Google Agenda, documentos anexados, modelos de documentos, app instalável no celular.
 - [ ] **Fase 3 — Automação:** intimações pelo DJEN, andamentos pelo DataJud, relatórios financeiros e repasses.

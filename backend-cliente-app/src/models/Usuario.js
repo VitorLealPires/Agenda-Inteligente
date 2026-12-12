@@ -6,6 +6,21 @@ const { Schema, UFS, campoEscritorio, limparJSON } = require('./comum');
 //  - advogado: trabalha com clientes, processos, prazos, agenda e financeiro
 //  - assistente: secretária/estagiário; cadastra e consulta, mas não exclui
 const PAPEIS = ['admin', 'advogado', 'assistente'];
+const TIPOS_CHAVE_PIX = ['cpf', 'cnpj', 'email', 'telefone', 'aleatoria'];
+
+// Dados para receber pagamentos: chave Pix usada no QR Code e CPF que vai no recibo.
+// Só o próprio usuário altera, confirmando a senha.
+const RecebimentoSchema = new Schema(
+  {
+    cpf: { type: String, trim: true },
+    tipoChave: { type: String, enum: TIPOS_CHAVE_PIX },
+    chave: { type: String, trim: true },
+    nomeRecebedor: { type: String, trim: true }, // como aparece no app do banco (até 25 letras)
+    cidade: { type: String, trim: true }, // até 15 letras
+    atualizadoEm: Date,
+  },
+  { _id: false }
+);
 
 const UsuarioSchema = new Schema(
   {
@@ -19,6 +34,7 @@ const UsuarioSchema = new Schema(
       uf: { type: String, enum: [...UFS, null] },
     },
     telefone: { type: String, trim: true },
+    recebimento: RecebimentoSchema,
     ativo: { type: Boolean, default: true },
     // Aumentar este número invalida todos os logins abertos do usuário
     // ("sair de todos os dispositivos", troca de senha, desativação).
@@ -30,7 +46,13 @@ const UsuarioSchema = new Schema(
 
 UsuarioSchema.index({ email: 1 }, { unique: true });
 
-limparJSON(UsuarioSchema, ['senhaHash', 'versaoToken']);
+// Indica se o usuário já cadastrou a chave Pix (sem expor a chave e o CPF aos colegas).
+UsuarioSchema.virtual('temPix').get(function temPix() {
+  return Boolean(this.recebimento?.chave);
+});
+
+// recebimento (CPF e chave Pix) só sai em /auth/me, para o próprio usuário.
+limparJSON(UsuarioSchema, ['senhaHash', 'versaoToken', 'recebimento']);
 
 module.exports = mongoose.model('Usuario', UsuarioSchema, 'usuarios');
-module.exports.PAPEIS = PAPEIS;
+Object.assign(module.exports, { PAPEIS, TIPOS_CHAVE_PIX });

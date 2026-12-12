@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import styled from 'styled-components';
 import {
-  LayoutDashboard, Users, Scale, Settings, LogOut, X,
+  LayoutDashboard, Users, Scale, Settings, LogOut, X, CalendarDays, AlarmClock, Wallet,
 } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import { PAPEIS } from '@/lib/formatos';
@@ -110,8 +110,11 @@ const BotaoSair = styled.button`
 
 const ITENS = [
   { icone: LayoutDashboard, rotulo: 'Painel', href: '/dashboard' },
+  { icone: AlarmClock, rotulo: 'Prazos', href: '/prazos' },
+  { icone: CalendarDays, rotulo: 'Agenda', href: '/agenda' },
   { icone: Users, rotulo: 'Clientes', href: '/clientes' },
   { icone: Scale, rotulo: 'Processos', href: '/processos' },
+  { icone: Wallet, rotulo: 'Financeiro', href: '/financeiro' },
 ];
 
 export default function Sidebar({ aberto, onFechar }) {

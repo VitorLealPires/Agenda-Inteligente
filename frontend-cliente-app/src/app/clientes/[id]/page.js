@@ -14,6 +14,7 @@ import {
   CabecalhoPagina, Conteudo, Detalhes, Item, LinkBotao,
 } from '@/components/ui/pagina';
 import LinhaDoTempo from '@/components/anotacoes/LinhaDoTempo';
+import { FinanceiroDoCliente } from '@/components/processos/SecoesProcesso';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useCarregar } from '@/lib/hooks';
@@ -137,6 +138,7 @@ export default function ClientePage() {
             </CardContent>
           </Card>
 
+          <FinanceiroDoCliente clienteId={id} />
           <LinhaDoTempo clienteId={id} />
         </div>
 

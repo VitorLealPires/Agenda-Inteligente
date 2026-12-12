@@ -6,6 +6,13 @@ const { PAPEIS } = require('./models/Usuario');
 const { TIPOS_TELEFONE, STATUS_CLIENTE } = require('./models/Cliente');
 const { AREAS, STATUS_PROCESSO, POLOS, TIPOS_HONORARIO } = require('./models/Processo');
 const { TIPOS_ANOTACAO } = require('./models/Anotacao');
+const { STATUS_PRAZO, PRIORIDADES } = require('./models/Prazo');
+const { TIPOS_COMPROMISSO, STATUS_COMPROMISSO } = require('./models/Compromisso');
+const { TIPOS_LANCAMENTO, CATEGORIAS_LANCAMENTO, FORMAS_PAGAMENTO } = require('./models/Lancamento');
+const { TIPOS_CHAVE_PIX } = require('./models/Usuario');
+const { ABRANGENCIAS } = require('./models/Feriado');
+const { CHAVES_OPCIONAIS } = require('./services/calendario');
+const { normalizarChavePix } = require('./utils/pix');
 const {
   apenasDigitos, cpfValido, cnpjValido, normalizarTelefone, normalizarCnj,
 } = require('./utils/documentos');
@@ -18,6 +25,9 @@ const textoObrigatorio = (max = 200, msg = 'Campo obrigatório.') => texto(max).
 const id = z.string().regex(/^[a-f\d]{24}$/i, 'Identificador inválido.');
 const email = z.string().trim().toLowerCase().pipe(z.email('E-mail inválido.'));
 const data = z.coerce.date({ error: 'Data inválida.' });
+// Data sem hora (vencimento, publicação): guardada como meia-noite UTC.
+const dia = data.transform((d) => new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate())));
+const booleano = z.preprocess((v) => (v === 'true' ? true : v === 'false' ? false : v), z.boolean());
 const numero = (min = 0, max = 1e12) => z.coerce.number({ error: 'Número inválido.' }).min(min).max(max);
 const uf = z.enum(UFS, { error: 'UF inválida.' });
 const senha = z
@@ -71,6 +81,7 @@ const escritorio = z.object({
   endereco: endereco.optional(),
   uf: opc(uf),
   cidade: opc(texto(100)),
+  feriadosOpcionais: z.array(z.enum(CHAVES_OPCIONAIS)).max(20).optional(),
 });
 
 const setup = z.object({
@@ -220,7 +231,170 @@ const filtroAnotacoes = z
   .object({ cliente: opc(id), processo: opc(id) })
   .refine((f) => f.cliente || f.processo, { message: 'Informe o cliente ou o processo.' });
 
+// ---------- Dados de recebimento (Pix e recibo) ----------
+
+const recebimento = z
+  .object({
+    senhaAtual: z.string().min(1, 'Confirme com a sua senha.'),
+    cpf: opc(z.string().transform(apenasDigitos).refine(cpfValido, 'CPF inválido.')),
+    tipoChave: opc(z.enum(TIPOS_CHAVE_PIX)),
+    chave: opc(texto(80)),
+    nomeRecebedor: opc(texto(25)),
+    cidade: opc(texto(15)),
+  })
+  .superRefine((r, ctx) => {
+    if (!r.chave && !r.tipoChave) return;
+    if (!r.tipoChave) ctx.addIssue({ code: 'custom', path: ['tipoChave'], message: 'Escolha o tipo da chave.' });
+    else if (!r.chave) ctx.addIssue({ code: 'custom', path: ['chave'], message: 'Informe a chave Pix.' });
+    else {
+      const normal = normalizarChavePix(r.tipoChave, r.chave);
+      if (!normal) ctx.addIssue({ code: 'custom', path: ['chave'], message: 'Chave Pix inválida para o tipo escolhido.' });
+    }
+    if (!r.nomeRecebedor) ctx.addIssue({ code: 'custom', path: ['nomeRecebedor'], message: 'Informe o nome do recebedor.' });
+    if (!r.cidade) ctx.addIssue({ code: 'custom', path: ['cidade'], message: 'Informe a cidade.' });
+  })
+  .transform((r) => ({ ...r, chave: r.chave ? normalizarChavePix(r.tipoChave, r.chave) : r.chave }));
+
+// ---------- Feriados e prazos ----------
+
+const feriado = z.object({
+  data: dia,
+  descricao: textoObrigatorio(120, 'Informe a descrição.'),
+  recorrente: z.boolean().default(false),
+  abrangencia: z.enum(ABRANGENCIAS).default('outro'),
+});
+
+const calculoPrazo = {
+  dataPublicacao: dia,
+  dias: z.coerce.number({ error: 'Número inválido.' }).int('Use um número inteiro.').min(1, 'Mínimo de 1 dia.').max(3650),
+  contagem: z.enum(['uteis', 'corridos']).default('uteis'),
+  emDobro: booleano.default(false),
+  disponibilizacao: booleano.default(false),
+  suspenderRecesso: booleano.default(true),
+};
+
+const simularPrazo = z.object(calculoPrazo);
+
+const prazo = z
+  .object({
+    processo: id,
+    descricao: textoObrigatorio(200, 'Descreva o prazo (ex.: Contestação).'),
+    dataPublicacao: opc(dia),
+    dias: opc(calculoPrazo.dias),
+    contagem: calculoPrazo.contagem,
+    emDobro: z.boolean().default(false),
+    disponibilizacao: z.boolean().default(false),
+    suspenderRecesso: z.boolean().default(true),
+    vencimentoManual: z.boolean().default(false),
+    dataFim: opc(dia),
+    prioridade: z.enum(PRIORIDADES).default('normal'),
+    responsavel: opc(id),
+    observacoes: opc(texto(5000)),
+  })
+  .superRefine((p, ctx) => {
+    if (p.vencimentoManual) {
+      if (!p.dataFim) ctx.addIssue({ code: 'custom', path: ['dataFim'], message: 'Informe o vencimento.' });
+      return;
+    }
+    if (!p.dataPublicacao) ctx.addIssue({ code: 'custom', path: ['dataPublicacao'], message: 'Informe a data da intimação/publicação.' });
+    if (!p.dias) ctx.addIssue({ code: 'custom', path: ['dias'], message: 'Informe a quantidade de dias.' });
+  });
+
+const filtroPrazos = z.object({
+  status: opc(z.enum([...STATUS_PRAZO, 'todos'])),
+  processo: opc(id),
+  cliente: opc(id),
+  responsavel: opc(id),
+  de: opc(dia),
+  ate: opc(dia),
+  pagina: opc(z.string()),
+  limite: opc(z.string()),
+});
+
+// ---------- Agenda ----------
+
+const compromisso = z
+  .object({
+    titulo: textoObrigatorio(200, 'Informe o título.'),
+    tipo: z.enum(TIPOS_COMPROMISSO).default('outro'),
+    inicio: data,
+    fim: opc(data),
+    diaInteiro: z.boolean().default(false),
+    local: opc(texto(200)),
+    link: opc(z.string().trim().max(500).url('Link inválido.')),
+    processo: opc(id),
+    cliente: opc(id),
+    participantes: z.array(id).max(20).default([]),
+    status: z.enum(STATUS_COMPROMISSO).default('agendado'),
+    observacoes: opc(texto(5000)),
+  })
+  .refine((c) => !c.fim || c.fim >= c.inicio, { path: ['fim'], message: 'O fim precisa ser depois do início.' });
+
+const filtroCompromissos = z.object({
+  de: opc(data),
+  ate: opc(data),
+  processo: opc(id),
+  cliente: opc(id),
+  participante: opc(id),
+  status: opc(z.enum(STATUS_COMPROMISSO)),
+  limite: opc(z.string()),
+});
+
+// ---------- Financeiro ----------
+
+const valorDinheiro = z.coerce.number({ error: 'Valor inválido.' }).positive('O valor precisa ser maior que zero.').max(1e10);
+
+const lancamento = z.object({
+  tipo: z.enum(TIPOS_LANCAMENTO).default('receita'),
+  categoria: z.enum(CATEGORIAS_LANCAMENTO).default('honorario_contratual'),
+  descricao: textoObrigatorio(200, 'Informe a descrição.'),
+  cliente: opc(id),
+  processo: opc(id),
+  recebedor: opc(id),
+  valor: valorDinheiro,
+  vencimento: dia,
+  beneficiario: opc(texto(150)),
+  observacoes: opc(texto(2000)),
+});
+
+const parcelamento = z.object({
+  processo: id,
+  categoria: z.enum(CATEGORIAS_LANCAMENTO).default('honorario_contratual'),
+  descricao: opc(texto(150)),
+  recebedor: opc(id),
+  valorTotal: valorDinheiro,
+  parcelas: z.coerce.number().int().min(1, 'Mínimo de 1 parcela.').max(120, 'No máximo 120 parcelas.'),
+  primeiroVencimento: dia,
+  // Entrada opcional, paga ou a pagar na data informada; o restante é dividido nas parcelas.
+  entrada: opc(valorDinheiro),
+  vencimentoEntrada: opc(dia),
+}).refine((p) => !p.entrada || p.entrada < p.valorTotal, { path: ['entrada'], message: 'A entrada precisa ser menor que o total.' });
+
+const pagamento = z.object({
+  pagoEm: dia,
+  valorPago: opc(valorDinheiro),
+  formaPagamento: z.enum(FORMAS_PAGAMENTO, { error: 'Escolha a forma de pagamento.' }),
+  observacoes: opc(texto(2000)),
+});
+
+const filtroLancamentos = z.object({
+  tipo: opc(z.enum(TIPOS_LANCAMENTO)),
+  situacao: opc(z.enum(['aberto', 'atrasado', 'pago', 'pendente'])),
+  processo: opc(id),
+  cliente: opc(id),
+  recebedor: opc(id),
+  de: opc(dia),
+  ate: opc(dia),
+  // Para pagos faz mais sentido filtrar pela data do pagamento.
+  campoData: z.enum(['vencimento', 'pagoEm']).default('vencimento'),
+  busca: opc(texto(100)),
+  pagina: opc(z.string()),
+  limite: opc(z.string()),
+});
+
 module.exports = {
+  recebimento, feriado, simularPrazo, prazo, filtroPrazos, compromisso, filtroCompromissos,
+  lancamento, parcelamento, pagamento, filtroLancamentos,
   login, trocarSenha, criarUsuario, atualizarUsuario, redefinirSenha, escritorio, setup,
   cliente, filtroClientes, processo, filtroProcessos, anotacao, editarAnotacao, filtroAnotacoes,
 };

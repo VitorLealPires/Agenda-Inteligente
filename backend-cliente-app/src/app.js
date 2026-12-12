@@ -55,6 +55,10 @@ function criarApp(config, { limiteTentativasLogin = 10 } = {}) {
   app.use('/processos', autenticar, require('./routes/processos'));
   app.use('/anotacoes', autenticar, require('./routes/anotacoes'));
   app.use('/painel', autenticar, require('./routes/painel'));
+  app.use('/feriados', autenticar, require('./routes/feriados'));
+  app.use('/prazos', autenticar, require('./routes/prazos'));
+  app.use('/compromissos', autenticar, require('./routes/compromissos'));
+  app.use('/lancamentos', autenticar, require('./routes/lancamentos'));
 
   app.use(rotaNaoEncontrada);
   app.use(tratarErros);

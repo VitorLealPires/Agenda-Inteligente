@@ -8,6 +8,7 @@ const { autenticar } = require('./middlewares/auth');
 const { rotaNaoEncontrada, tratarErros } = require('./middlewares/erros');
 const { criarRotasAuth } = require('./routes/auth');
 const { criarRotasSetup } = require('./routes/setup');
+const agendaFeed = require('./routes/agendaFeed');
 
 // Monta o app Express. Separado do server.js para que os testes usem o app
 // sem abrir porta de rede.
@@ -45,6 +46,17 @@ function criarApp(config, { limiteTentativasLogin = 10 } = {}) {
     res.json({ status: 'ok', banco: mongoose.connection.readyState === 1 ? 'conectado' : 'desconectado' });
   });
 
+  // Link da agenda lido pelo Google Agenda / iPhone (sem login; o código do link é a senha).
+  const limiteFeed = rateLimit({
+    windowMs: 60 * 1000,
+    limit: 30,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    message: { message: 'Muitas requisições. Aguarde um minuto.' },
+  });
+  app.use('/agenda/feed', limiteFeed, agendaFeed.rotasPublicas);
+  app.use('/auth/agenda-feed', autenticar, agendaFeed.rotasConta);
+
   app.use('/auth', criarRotasAuth({ limiteLogin }));
   app.use('/setup', criarRotasSetup({ limiteLogin }));
 
@@ -59,6 +71,7 @@ function criarApp(config, { limiteTentativasLogin = 10 } = {}) {
   app.use('/prazos', autenticar, require('./routes/prazos'));
   app.use('/compromissos', autenticar, require('./routes/compromissos'));
   app.use('/lancamentos', autenticar, require('./routes/lancamentos'));
+  app.use('/modelos', autenticar, require('./routes/modelos'));
 
   app.use(rotaNaoEncontrada);
   app.use(tratarErros);

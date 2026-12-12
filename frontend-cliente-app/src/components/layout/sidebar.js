@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import styled from 'styled-components';
 import {
-  LayoutDashboard, Users, Scale, Settings, LogOut, X, CalendarDays, AlarmClock, Wallet,
+  LayoutDashboard, Users, Scale, Settings, LogOut, X, CalendarDays, AlarmClock, Wallet, FileText,
 } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import { PAPEIS } from '@/lib/formatos';
@@ -115,6 +115,7 @@ const ITENS = [
   { icone: Users, rotulo: 'Clientes', href: '/clientes' },
   { icone: Scale, rotulo: 'Processos', href: '/processos' },
   { icone: Wallet, rotulo: 'Financeiro', href: '/financeiro' },
+  { icone: FileText, rotulo: 'Documentos', href: '/documentos' },
 ];
 
 export default function Sidebar({ aberto, onFechar }) {

@@ -35,6 +35,13 @@ const UsuarioSchema = new Schema(
     },
     telefone: { type: String, trim: true },
     recebimento: RecebimentoSchema,
+    // Link secreto para assinar a agenda no Google Agenda / iPhone. Guardamos só o
+    // hash do código; o link completo aparece uma única vez, ao ser criado.
+    agendaFeed: {
+      tokenHash: { type: String, select: false },
+      escopo: { type: String, enum: ['meus', 'escritorio'], default: 'meus' },
+      criadoEm: Date,
+    },
     ativo: { type: Boolean, default: true },
     // Aumentar este número invalida todos os logins abertos do usuário
     // ("sair de todos os dispositivos", troca de senha, desativação).
@@ -45,6 +52,10 @@ const UsuarioSchema = new Schema(
 );
 
 UsuarioSchema.index({ email: 1 }, { unique: true });
+UsuarioSchema.index(
+  { 'agendaFeed.tokenHash': 1 },
+  { unique: true, partialFilterExpression: { 'agendaFeed.tokenHash': { $type: 'string' } } }
+);
 
 // Indica se o usuário já cadastrou a chave Pix (sem expor a chave e o CPF aos colegas).
 UsuarioSchema.virtual('temPix').get(function temPix() {

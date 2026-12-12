@@ -8,6 +8,8 @@ const v = require('../validators');
 const { gerarToken } = require('../services/tokens');
 const { registrar } = require('../services/auditoria');
 const { HttpError } = require('../utils/http');
+const QRCode = require('qrcode');
+const { gerarPix } = require('../utils/pix');
 
 const CUSTO_BCRYPT = 11;
 // Hash qualquer, usado quando o e-mail não existe: assim o tempo de resposta
@@ -18,7 +20,8 @@ const hashSenha = (senha) => bcrypt.hash(senha, CUSTO_BCRYPT);
 
 async function perfil(usuario) {
   const escritorio = await Escritorio.findById(usuario.escritorio);
-  return { usuario, escritorio };
+  const recebimento = usuario.recebimento?.toObject ? usuario.recebimento.toObject() : usuario.recebimento;
+  return { usuario: { ...usuario.toJSON(), recebimento: recebimento || null }, escritorio };
 }
 
 function criarRotasAuth({ limiteLogin }) {
@@ -67,6 +70,41 @@ function criarRotasAuth({ limiteLogin }) {
     await usuario.save();
     await registrar(req, { acao: 'senha', entidade: 'Usuario', entidadeId: usuario._id, resumo: 'Trocou a própria senha' });
     res.json({ token: gerarToken(usuario, req.app.locals.config) });
+  });
+
+  // Dados para receber pagamentos (chave Pix e CPF do recibo). Exige a senha: quem trocar
+  // a chave desvia os pagamentos, então ninguém além do próprio usuário pode alterá-la.
+  router.put('/recebimento', autenticar, validar(v.recebimento), async (req, res) => {
+    const usuario = await Usuario.findById(req.usuario._id).select('+senhaHash');
+    if (!(await bcrypt.compare(req.body.senhaAtual, usuario.senhaHash))) {
+      throw new HttpError(400, 'Senha incorreta.', [{ campo: 'senhaAtual', mensagem: 'Senha incorreta.' }]);
+    }
+    const { senhaAtual: _, ...dados } = req.body;
+    const antes = usuario.recebimento?.toObject?.() || {};
+    usuario.recebimento = { ...dados, atualizadoEm: new Date() };
+    await usuario.save();
+    const mudou = (campo) => (antes[campo] ?? null) !== (dados[campo] ?? null);
+    await registrar(req, {
+      acao: 'atualizar', entidade: 'Usuario', entidadeId: usuario._id,
+      resumo: mudou('chave') ? 'Alterou a própria chave Pix' : 'Atualizou os dados de recebimento',
+      alteracoes: Object.fromEntries(
+        ['cpf', 'tipoChave', 'chave', 'nomeRecebedor', 'cidade'].filter(mudou).map((c) => [c, { de: antes[c] ?? null, para: dados[c] ?? null }])
+      ),
+    });
+    res.json(await perfil(usuario));
+  });
+
+  // QR Code de teste com a própria chave (para conferir no app do banco antes de usar com clientes).
+  router.get('/recebimento/pix-teste', autenticar, async (req, res) => {
+    const usuario = await Usuario.findById(req.usuario._id).select('recebimento');
+    const r = usuario.recebimento;
+    if (!r?.chave) throw new HttpError(400, 'Cadastre a chave Pix primeiro.');
+    const valor = Math.min(1000, Math.max(0.01, Number(req.query.valor) || 1));
+    const payload = gerarPix({
+      chave: r.chave, nome: r.nomeRecebedor, cidade: r.cidade, valor, txid: 'TESTE', descricao: 'Teste Agenda Inteligente',
+    });
+    const qrSvg = await QRCode.toString(payload, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' });
+    res.json({ payload, qrSvg, valor });
   });
 
   // Invalida todos os logins abertos do usuário, inclusive o atual.

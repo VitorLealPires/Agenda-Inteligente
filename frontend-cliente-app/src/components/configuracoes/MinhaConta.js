@@ -11,6 +11,7 @@ import { api, salvarToken } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useFormulario } from '@/lib/hooks';
 import { PAPEIS } from '@/lib/formatos';
+import DadosRecebimento from './DadosRecebimento';
 
 export default function MinhaConta() {
   const { usuario, sair } = useAuth();
@@ -53,6 +54,8 @@ export default function MinhaConta() {
           </Detalhes>
         </CardContent>
       </Card>
+
+      {usuario.papel !== 'assistente' && <DadosRecebimento />}
 
       <form onSubmit={trocarSenha} noValidate>
         <Card style={{ marginBottom: '1rem' }}>

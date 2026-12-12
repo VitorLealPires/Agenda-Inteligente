@@ -7,6 +7,7 @@ import MinhaConta from '@/components/configuracoes/MinhaConta';
 import DadosEscritorio from '@/components/configuracoes/DadosEscritorio';
 import Usuarios from '@/components/configuracoes/Usuarios';
 import Historico from '@/components/configuracoes/Historico';
+import Feriados from '@/components/configuracoes/Feriados';
 import { useAuth } from '@/lib/auth';
 
 const Abas = styled.div`
@@ -36,6 +37,7 @@ export default function ConfiguracoesPage() {
     { id: 'conta', rotulo: 'Minha conta', componente: MinhaConta },
     { id: 'escritorio', rotulo: 'Escritório', componente: DadosEscritorio },
     { id: 'usuarios', rotulo: 'Usuários', componente: Usuarios },
+    { id: 'feriados', rotulo: 'Feriados', componente: Feriados },
     ...(ehAdmin ? [{ id: 'historico', rotulo: 'Histórico', componente: Historico }] : []),
   ];
   const [aba, setAba] = useState('conta');

@@ -2,14 +2,21 @@
 
 import Link from 'next/link';
 import styled from 'styled-components';
-import { Users, Scale, UserPlus, Wallet, Plus } from 'lucide-react';
+import {
+  UserPlus, Plus, AlarmClock, AlertTriangle, CheckCircle2, TrendingUp, CalendarDays,
+} from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Alerta, Carregando, Etiqueta, Vazio, TOM_STATUS_PROCESSO } from '@/components/ui/feedback';
+import {
+  Alerta, Carregando, Etiqueta, Vazio, TOM_STATUS_PROCESSO, TOM_SITUACAO_PRAZO,
+} from '@/components/ui/feedback';
 import { CabecalhoPagina, Conteudo, LinkBotao } from '@/components/ui/pagina';
 import { useAuth } from '@/lib/auth';
 import { api } from '@/lib/api';
 import { useCarregar } from '@/lib/hooks';
-import { AREAS, STATUS_PROCESSO, formatarData, formatarMoeda } from '@/lib/formatos';
+import {
+  AREAS, MESES, STATUS_PROCESSO, TIPOS_COMPROMISSO, formatarData, formatarMoeda, formatarHora,
+  hojeIso, textoVencimento,
+} from '@/lib/formatos';
 
 const Indicadores = styled.div`
   display: grid;
@@ -37,7 +44,12 @@ const Indicador = styled(Card)`
   }
   .valor { font-size: 1.5rem; font-weight: 700; line-height: 1.2; }
   .rotulo { font-size: 0.85rem; color: var(--texto-suave); }
+  &.alerta .icone { background: var(--erro-fundo); color: var(--erro); }
+  &.alerta .valor { color: var(--erro); }
+  &.ok .icone { background: var(--sucesso-fundo); color: var(--sucesso); }
 `;
+
+const LinkIndicador = styled(Link)`display: block; &:hover > div { border-color: var(--primary); }`;
 
 const Colunas = styled.div`
   display: grid;
@@ -82,12 +94,13 @@ export default function DashboardPage() {
   const { dados, carregando, erro } = useCarregar(() => api('/painel/resumo'), []);
   const primeiroNome = usuario?.nome?.split(' ')[0];
   const maiorArea = Math.max(1, ...(dados?.processosPorArea || []).map((a) => a.total));
+  const mesAtual = MESES[Number(hojeIso().slice(5, 7)) - 1].toLowerCase();
 
   return (
     <Conteudo>
       <CabecalhoPagina
         titulo={`${saudacao()}, ${primeiroNome}!`}
-        subtitulo="Resumo do escritório"
+        subtitulo={dados ? `${dados.totalClientes} cliente(s) · ${dados.processosAtivos} processo(s) ativo(s) · ${dados.prospectos} prospecto(s)` : 'Resumo do escritório'}
         acoes={(
           <>
             <LinkBotao href="/clientes/novo" $variante="outline"><UserPlus size={16} /> Novo cliente</LinkBotao>
@@ -102,26 +115,104 @@ export default function DashboardPage() {
       {dados && (
         <>
           <Indicadores>
-            <Indicador>
-              <div className="icone"><Users size={22} /></div>
-              <div><div className="valor">{dados.totalClientes}</div><div className="rotulo">Clientes</div></div>
-            </Indicador>
-            <Indicador>
-              <div className="icone"><Scale size={22} /></div>
-              <div><div className="valor">{dados.processosAtivos}</div><div className="rotulo">Processos ativos</div></div>
-            </Indicador>
-            <Indicador>
-              <div className="icone"><UserPlus size={22} /></div>
-              <div><div className="valor">{dados.prospectos}</div><div className="rotulo">Prospectos (sem contrato)</div></div>
-            </Indicador>
-            <Indicador>
-              <div className="icone"><Wallet size={22} /></div>
-              <div>
-                <div className="valor">{formatarMoeda(dados.honorariosContratadosAtivos)}</div>
-                <div className="rotulo">Honorários fixos contratados (ativos)</div>
-              </div>
-            </Indicador>
+            <LinkIndicador href="/prazos">
+              <Indicador className={dados.prazosAtrasados ? 'alerta' : ''}>
+                <div className="icone"><AlertTriangle size={22} /></div>
+                <div><div className="valor">{dados.prazosAtrasados}</div><div className="rotulo">Prazos vencidos</div></div>
+              </Indicador>
+            </LinkIndicador>
+            <LinkIndicador href="/prazos">
+              <Indicador className={dados.prazosHoje ? 'alerta' : ''}>
+                <div className="icone"><AlarmClock size={22} /></div>
+                <div><div className="valor">{dados.prazosHoje}</div><div className="rotulo">Prazos que vencem hoje</div></div>
+              </Indicador>
+            </LinkIndicador>
+            <LinkIndicador href="/financeiro">
+              <Indicador className="ok">
+                <div className="icone"><CheckCircle2 size={22} /></div>
+                <div><div className="valor">{formatarMoeda(dados.financeiro.recebidoMes)}</div><div className="rotulo">Recebido em {mesAtual}</div></div>
+              </Indicador>
+            </LinkIndicador>
+            <LinkIndicador href="/financeiro">
+              <Indicador>
+                <div className="icone"><TrendingUp size={22} /></div>
+                <div><div className="valor">{formatarMoeda(dados.financeiro.aReceberMes)}</div><div className="rotulo">A receber até o fim de {mesAtual}</div></div>
+              </Indicador>
+            </LinkIndicador>
+            {dados.financeiro.atrasado > 0 && (
+              <LinkIndicador href="/financeiro">
+                <Indicador className="alerta">
+                  <div className="icone"><AlertTriangle size={22} /></div>
+                  <div>
+                    <div className="valor">{formatarMoeda(dados.financeiro.atrasado)}</div>
+                    <div className="rotulo">Em atraso ({dados.financeiro.parcelasAtrasadas} parcela{dados.financeiro.parcelasAtrasadas === 1 ? '' : 's'})</div>
+                  </div>
+                </Indicador>
+              </LinkIndicador>
+            )}
           </Indicadores>
+
+          <Colunas style={{ marginBottom: '1rem' }}>
+            <Card>
+              <CardHeader>
+                <CardTitle>Prazos dos próximos 7 dias</CardTitle>
+                <Link href="/prazos" className="link" style={{ fontSize: '0.85rem' }}>Ver todos</Link>
+              </CardHeader>
+              <CardContent>
+                {dados.proximosPrazos.length === 0 ? (
+                  <Vazio>Nenhum prazo nos próximos dias.</Vazio>
+                ) : (
+                  <Lista>
+                    {dados.proximosPrazos.map((p) => (
+                      <li key={p._id}>
+                        <div>
+                          <div className="titulo">{p.descricao}</div>
+                          <div className="sub">
+                            {p.processo && <Link href={`/processos/${p.processo._id}`} className="link">{p.processo.titulo}</Link>}
+                            {p.responsavel && ` · ${p.responsavel.nome}`}
+                          </div>
+                        </div>
+                        <Etiqueta $tom={TOM_SITUACAO_PRAZO[p.situacao]} title={formatarData(p.dataFim)}>{textoVencimento(p.dataFim)}</Etiqueta>
+                      </li>
+                    ))}
+                  </Lista>
+                )}
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>Agenda da semana</CardTitle>
+                <Link href="/agenda" className="link" style={{ fontSize: '0.85rem' }}>Abrir agenda</Link>
+              </CardHeader>
+              <CardContent>
+                {dados.proximosCompromissos.length === 0 ? (
+                  <Vazio acao={<LinkBotao href="/agenda" $variante="outline"><CalendarDays size={16} /> Agendar</LinkBotao>}>Nada agendado para os próximos dias.</Vazio>
+                ) : (
+                  <Lista>
+                    {dados.proximosCompromissos.map((c) => (
+                      <li key={c._id}>
+                        <div>
+                          <div className="titulo">{c.titulo}</div>
+                          <div className="sub">
+                            {TIPOS_COMPROMISSO[c.tipo]}
+                            {c.processo ? ` · ${c.processo.titulo}` : c.cliente ? ` · ${c.cliente.nome}` : ''}
+                            {c.local && ` · ${c.local}`}
+                          </div>
+                        </div>
+                        <span className="sub" style={{ textAlign: 'right', textTransform: 'capitalize', whiteSpace: 'nowrap', flexShrink: 0 }}>
+                          {new Date(c.inicio).toLocaleDateString('en-CA') === hojeIso()
+                            ? 'Hoje'
+                            : new Date(c.inicio).toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' })}
+                          <br />{c.diaInteiro ? 'dia inteiro' : formatarHora(c.inicio)}
+                        </span>
+                      </li>
+                    ))}
+                  </Lista>
+                )}
+              </CardContent>
+            </Card>
+          </Colunas>
 
           <Colunas>
             <Card>

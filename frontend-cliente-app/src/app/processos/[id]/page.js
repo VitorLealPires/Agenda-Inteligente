@@ -12,6 +12,7 @@ import {
   CabecalhoPagina, Conteudo, Detalhes, Item, LinkBotao,
 } from '@/components/ui/pagina';
 import LinhaDoTempo from '@/components/anotacoes/LinhaDoTempo';
+import { PrazosDoProcesso, AgendaDoProcesso, FinanceiroDoProcesso } from '@/components/processos/SecoesProcesso';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useCarregar } from '@/lib/hooks';
@@ -121,6 +122,8 @@ export default function ProcessoPage() {
             </CardContent>
           </Card>
 
+          <PrazosDoProcesso processoId={id} />
+          <FinanceiroDoProcesso processo={p} />
           <LinhaDoTempo processoId={id} />
         </div>
 
@@ -135,6 +138,8 @@ export default function ProcessoPage() {
               </div>
             </CardContent>
           </Card>
+
+          <AgendaDoProcesso processoId={id} />
 
           <Card>
             <CardHeader><CardTitle>Honorários</CardTitle></CardHeader>

@@ -104,3 +104,9 @@ export const TOM_STATUS_PROCESSO = {
 };
 
 export const TOM_STATUS_CLIENTE = { prospecto: 'amarelo', ativo: 'verde', inativo: 'neutro' };
+
+export const TOM_SITUACAO_PRAZO = {
+  atrasado: 'vermelho', hoje: 'vermelho', proximo: 'amarelo', futuro: 'azul', cumprido: 'verde', cancelado: 'neutro',
+};
+
+export const TOM_SITUACAO_LANCAMENTO = { aberto: 'azul', atrasado: 'vermelho', pago: 'verde' };

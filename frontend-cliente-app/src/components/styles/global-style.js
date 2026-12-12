@@ -80,6 +80,14 @@ const GlobalStyle = createGlobalStyle`
     outline: 2px solid var(--ring);
     outline-offset: 2px;
   }
+
+  /* Impressão (recibo): só o conteúdo, sem menu e cabeçalho. */
+  @media print {
+    aside, header, .nao-imprimir { display: none !important; }
+    main { margin-left: 0 !important; }
+    html, body { background: #fff !important; color: #000 !important; }
+    @page { margin: 1.5cm; }
+  }
 `
 
 export default GlobalStyle

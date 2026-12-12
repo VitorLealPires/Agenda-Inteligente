@@ -1,0 +1,226 @@
+// Regras de validação dos dados que chegam do frontend (zod).
+// Campos vazios ("") viram null, o que apaga o valor ao editar.
+const { z } = require('zod');
+const { UFS } = require('./models/comum');
+const { PAPEIS } = require('./models/Usuario');
+const { TIPOS_TELEFONE, STATUS_CLIENTE } = require('./models/Cliente');
+const { AREAS, STATUS_PROCESSO, POLOS, TIPOS_HONORARIO } = require('./models/Processo');
+const { TIPOS_ANOTACAO } = require('./models/Anotacao');
+const {
+  apenasDigitos, cpfValido, cnpjValido, normalizarTelefone, normalizarCnj,
+} = require('./utils/documentos');
+
+const vazioParaNull = (v) => (typeof v === 'string' && v.trim() === '' ? null : v);
+const opc = (schema) => z.preprocess(vazioParaNull, schema.nullable().optional());
+
+const texto = (max = 200) => z.string().trim().max(max, `Máximo de ${max} caracteres.`);
+const textoObrigatorio = (max = 200, msg = 'Campo obrigatório.') => texto(max).min(1, msg);
+const id = z.string().regex(/^[a-f\d]{24}$/i, 'Identificador inválido.');
+const email = z.string().trim().toLowerCase().pipe(z.email('E-mail inválido.'));
+const data = z.coerce.date({ error: 'Data inválida.' });
+const numero = (min = 0, max = 1e12) => z.coerce.number({ error: 'Número inválido.' }).min(min).max(max);
+const uf = z.enum(UFS, { error: 'UF inválida.' });
+const senha = z
+  .string()
+  .min(8, 'A senha precisa ter pelo menos 8 caracteres.')
+  .max(72, 'A senha pode ter no máximo 72 caracteres.');
+
+const endereco = z
+  .object({
+    cep: opc(z.string().transform(apenasDigitos).pipe(z.string().length(8, 'CEP deve ter 8 dígitos.'))),
+    logradouro: opc(texto(200)),
+    numero: opc(texto(20)),
+    complemento: opc(texto(100)),
+    bairro: opc(texto(100)),
+    cidade: opc(texto(100)),
+    uf: opc(uf),
+  })
+  .partial();
+
+const oab = z.object({ numero: opc(texto(20)), uf: opc(uf) }).partial();
+
+// ---------- Autenticação e setup ----------
+
+const login = z.object({
+  email: z.string().trim().toLowerCase().min(1, 'Informe o e-mail.'),
+  senha: z.string().min(1, 'Informe a senha.').max(200),
+});
+
+const trocarSenha = z.object({
+  senhaAtual: z.string().min(1, 'Informe a senha atual.'),
+  novaSenha: senha,
+});
+
+const usuarioBase = {
+  nome: textoObrigatorio(120, 'Informe o nome.'),
+  email,
+  papel: z.enum(PAPEIS).default('advogado'),
+  oab: oab.optional(),
+  telefone: opc(texto(30)),
+};
+
+const criarUsuario = z.object({ ...usuarioBase, senha });
+const atualizarUsuario = z.object({ ...usuarioBase, ativo: z.boolean().optional() });
+const redefinirSenha = z.object({ senha });
+
+const escritorio = z.object({
+  nome: textoObrigatorio(150, 'Informe o nome do escritório.'),
+  cnpj: opc(z.string().transform(apenasDigitos).refine(cnpjValido, 'CNPJ inválido.')),
+  email: opc(email),
+  telefone: opc(texto(30)),
+  endereco: endereco.optional(),
+  uf: opc(uf),
+  cidade: opc(texto(100)),
+});
+
+const setup = z.object({
+  token: z.string().min(1, 'Informe o código de instalação.'),
+  escritorio,
+  admin: z.object({
+    nome: usuarioBase.nome,
+    email,
+    senha,
+    oab: oab.optional(),
+  }),
+});
+
+// ---------- Clientes ----------
+
+const telefone = z.object({
+  numero: z.string().transform((v, ctx) => {
+    const n = normalizarTelefone(v);
+    if (!n) {
+      ctx.addIssue({ code: 'custom', message: 'Telefone inválido. Use DDD + número.' });
+      return z.NEVER;
+    }
+    return n;
+  }),
+  tipo: z.enum(TIPOS_TELEFONE).default('celular'),
+  whatsapp: z.boolean().default(false),
+  observacao: opc(texto(100)),
+});
+
+const cliente = z
+  .object({
+    tipoPessoa: z.enum(['PF', 'PJ']).default('PF'),
+    nome: textoObrigatorio(150, 'Informe o nome.'),
+    cpfCnpj: opc(z.string().transform(apenasDigitos)),
+    rg: opc(texto(30)),
+    dataNascimento: opc(data),
+    nacionalidade: opc(texto(60)),
+    estadoCivil: opc(texto(40)),
+    profissao: opc(texto(80)),
+    representanteLegal: opc(texto(150)),
+    email: opc(email),
+    telefones: z.array(telefone).max(10, 'No máximo 10 telefones.').default([]),
+    endereco: endereco.optional(),
+    origem: opc(texto(100)),
+    status: z.enum(STATUS_CLIENTE).default('ativo'),
+    observacoes: opc(texto(5000)),
+  })
+  .superRefine((c, ctx) => {
+    if (!c.cpfCnpj) return;
+    const ok = c.tipoPessoa === 'PF' ? cpfValido(c.cpfCnpj) : cnpjValido(c.cpfCnpj);
+    if (!ok) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['cpfCnpj'],
+        message: c.tipoPessoa === 'PF' ? 'CPF inválido.' : 'CNPJ inválido.',
+      });
+    }
+  });
+
+const filtroClientes = z.object({
+  busca: opc(texto(100)),
+  status: opc(z.enum(STATUS_CLIENTE)),
+  tipoPessoa: opc(z.enum(['PF', 'PJ'])),
+  ordenar: z.enum(['nome', 'recentes']).default('nome'),
+  pagina: opc(z.string()),
+  limite: opc(z.string()),
+});
+
+// ---------- Processos ----------
+
+const responsavel = z.object({
+  usuario: opc(id),
+  nome: textoObrigatorio(120, 'Informe o nome do advogado.'),
+  percentual: numero(0, 100).default(0),
+});
+
+const processo = z.object({
+  cliente: id,
+  titulo: textoObrigatorio(200, 'Informe o tipo de ação.'),
+  area: z.enum(AREAS).default('civel'),
+  status: z.enum(STATUS_PROCESSO).default('em_andamento'),
+  poloCliente: z.enum(POLOS).default('ativo'),
+  parteContraria: opc(texto(200)),
+  numeroCnj: opc(
+    z.string().transform((v, ctx) => {
+      const n = normalizarCnj(v);
+      if (!n) {
+        ctx.addIssue({ code: 'custom', message: 'Número de processo inválido (padrão CNJ: 0000000-00.0000.0.00.0000).' });
+        return z.NEVER;
+      }
+      return n;
+    })
+  ),
+  tribunal: opc(texto(20)),
+  orgao: opc(texto(150)),
+  comarca: opc(texto(100)),
+  uf: opc(uf),
+  valorCausa: opc(numero()),
+  dataDistribuicao: opc(data),
+  responsaveis: z
+    .array(responsavel)
+    .max(20)
+    .default([])
+    .refine((r) => r.reduce((s, x) => s + (x.percentual || 0), 0) <= 100, 'A soma dos percentuais passa de 100%.'),
+  contrato: z
+    .object({
+      dataFechamento: opc(data),
+      tipoHonorario: z.enum(TIPOS_HONORARIO).default('fixo'),
+      valorFixo: opc(numero()),
+      percentualExito: opc(numero(0, 100)),
+      formaPagamento: opc(texto(200)),
+      observacoes: opc(texto(2000)),
+    })
+    .optional(),
+  observacoes: opc(texto(5000)),
+});
+
+const filtroProcessos = z.object({
+  busca: opc(texto(100)),
+  cliente: opc(id),
+  status: opc(z.enum(STATUS_PROCESSO)),
+  area: opc(z.enum(AREAS)),
+  responsavel: opc(id),
+  pagina: opc(z.string()),
+  limite: opc(z.string()),
+});
+
+// ---------- Anotações ----------
+
+const anotacao = z
+  .object({
+    cliente: opc(id),
+    processo: opc(id),
+    tipo: z.enum(TIPOS_ANOTACAO).default('nota'),
+    texto: textoObrigatorio(20000, 'Escreva a anotação.'),
+    data: opc(data),
+  })
+  .refine((a) => a.cliente || a.processo, { message: 'Informe o cliente ou o processo.', path: ['cliente'] });
+
+const editarAnotacao = z.object({
+  tipo: z.enum(TIPOS_ANOTACAO).optional(),
+  texto: textoObrigatorio(20000, 'Escreva a anotação.'),
+  data: opc(data),
+});
+
+const filtroAnotacoes = z
+  .object({ cliente: opc(id), processo: opc(id) })
+  .refine((f) => f.cliente || f.processo, { message: 'Informe o cliente ou o processo.' });
+
+module.exports = {
+  login, trocarSenha, criarUsuario, atualizarUsuario, redefinirSenha, escritorio, setup,
+  cliente, filtroClientes, processo, filtroProcessos, anotacao, editarAnotacao, filtroAnotacoes,
+};

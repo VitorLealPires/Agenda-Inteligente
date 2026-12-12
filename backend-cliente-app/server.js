@@ -1,57 +1,27 @@
-// server.js
-const express = require('express');
-const mongoose = require('mongoose');
-const cors = require('cors');
-const dotenv = require('dotenv');
-const path = require('path');
+// Ponto de entrada (o Render roda "node server.js").
+const { lerEnv } = require('./src/config/env');
+const { criarApp } = require('./src/app');
+const { conectar } = require('./src/db');
 
-dotenv.config();
+async function iniciar() {
+  let config;
+  try {
+    config = lerEnv();
+  } catch (err) {
+    console.error(`\n❌ ${err.message}\n\nVeja o arquivo .env.example e o README.\n`);
+    process.exit(1);
+  }
 
-const app = express();
-app.use(express.json());
+  try {
+    await conectar(config.mongoUri);
+    console.log('✅ MongoDB conectado');
+  } catch (err) {
+    console.error('❌ Não foi possível conectar ao MongoDB:', err.message);
+    process.exit(1);
+  }
 
-// Configuração de CORS para produção (Vercel) e local
-const allowedOrigins = [
-  "https://agenda-inteligente.vercel.app",
-  "http://localhost:3000"
-];
-
-app.use(cors({
-  origin: allowedOrigins,
-  credentials: true
-}));
-
-// Conectar ao MongoDB
-mongoose.connect(process.env.MONGO_URI)
-  .then(() => console.log('✅ MongoDB conectado'))
-  .catch(err => console.error('❌ Erro ao conectar ao MongoDB:', err));
-
-// Middleware de autenticação JWT
-const authMiddleware = require('./middlewares/authMiddleware');
-
-// Importando Rotas protegidas com try-catch para facilitar debug
-try {
-  const clienteRoutes = require('./routes/clienteRoutes');
-  app.use('/clientes', authMiddleware, clienteRoutes);
-} catch (err) {
-  console.error('Erro ao carregar clienteRoutes:', err);
+  const app = criarApp(config);
+  app.listen(config.porta, () => console.log(`🚀 Servidor rodando na porta ${config.porta}`));
 }
 
-try {
-  const acaoRoutes = require('./routes/acaoRoutes');
-  app.use('/acoes', authMiddleware, acaoRoutes);
-} catch (err) {
-  console.error('Erro ao carregar acaoRoutes:', err);
-}
-
-try {
-  const authRoutes = require('./routes/auth');
-  app.use('/auth', authRoutes);
-} catch (err) {
-  console.error('Erro ao carregar authRoutes:', err);
-}
-
-// Iniciando o servidor
-const PORT = process.env.PORT || 5000;
-app.listen(PORT, () => console.log(`🚀 Servidor rodando na porta ${PORT}`));
-
+iniciar();

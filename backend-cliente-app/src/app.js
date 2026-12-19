@@ -9,12 +9,16 @@ const { rotaNaoEncontrada, tratarErros } = require('./middlewares/erros');
 const { criarRotasAuth } = require('./routes/auth');
 const { criarRotasSetup } = require('./routes/setup');
 const agendaFeed = require('./routes/agendaFeed');
+const avisos = require('./routes/avisos');
+const { criarEnviador } = require('./services/email');
 
 // Monta o app Express. Separado do server.js para que os testes usem o app
 // sem abrir porta de rede.
-function criarApp(config, { limiteTentativasLogin = 10 } = {}) {
+function criarApp(config, { limiteTentativasLogin = 10, limiteAgendador: maxAgendador = 5, enviarEmail } = {}) {
   const app = express();
   app.locals.config = config;
+  // Função que envia e-mails (Brevo), ou null se não configurado. Os testes trocam por uma falsa.
+  app.locals.enviarEmail = enviarEmail !== undefined ? enviarEmail : criarEnviador(config.email);
 
   // O Render coloca um proxy na frente do app; sem isto o IP de todos seria o mesmo.
   app.set('trust proxy', 1);
@@ -56,6 +60,17 @@ function criarApp(config, { limiteTentativasLogin = 10 } = {}) {
   });
   app.use('/agenda/feed', limiteFeed, agendaFeed.rotasPublicas);
   app.use('/auth/agenda-feed', autenticar, agendaFeed.rotasConta);
+
+  // Disparo diário dos avisos de prazo (agendador, com AVISOS_TOKEN) e preferências do usuário.
+  const limiteAgendador = rateLimit({
+    windowMs: 60 * 1000,
+    limit: maxAgendador,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    message: { message: 'Muitas requisições. Aguarde um minuto.' },
+  });
+  app.use('/avisos', limiteAgendador, avisos.rotasAgendador);
+  app.use('/auth/avisos', autenticar, avisos.rotasConta);
 
   app.use('/auth', criarRotasAuth({ limiteLogin }));
   app.use('/setup', criarRotasSetup({ limiteLogin }));

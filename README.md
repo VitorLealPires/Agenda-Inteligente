@@ -55,6 +55,21 @@ A chave nunca fica no código nem no repositório: fica só no banco de dados, e
 - O link funciona sem login (é assim que os apps de calendário funcionam). Por isso o sistema guarda só um código embaralhado (hash), o link aparece uma única vez e pode ser trocado ou desativado. Usuário desativado perde o link na hora.
 - Quem atualiza é o Google ou a Apple, e pode levar algumas horas. Para o que é urgente, vale o que está no sistema.
 
+### Avisos de prazo por e-mail (Configurações → Minha conta)
+- De segunda a sexta, às 7h, cada usuário recebe um e-mail com os prazos pendentes sob a responsabilidade dele (ou que ele cadastrou sem responsável): **atrasados**, **que vencem hoje** e **dos próximos dias** (3 por padrão, de 1 a 15).
+- Quem não tem prazo nessa janela não recebe e-mail. Cada um pode desligar os avisos ou mudar a antecedência, e há um botão **Enviar e-mail de teste**.
+- O envio é feito pelo **Brevo** (grátis até 300 e-mails por dia). Quem dispara é o GitHub Actions (`.github/workflows/avisos.yml`), porque o plano grátis do Render dorme quando ninguém usa e bloqueia o envio direto por Gmail/SMTP.
+- Se o disparo rodar duas vezes no mesmo dia, ninguém recebe repetido. Se o envio falhar, a próxima execução tenta de novo.
+
+#### Ligar os avisos
+1. Crie uma conta grátis em brevo.com. Em **Senders, Domains & Dedicated IPs → Senders**, adicione e confirme o e-mail que vai aparecer como remetente (pode ser um Gmail do escritório).
+2. Em **SMTP & API → API Keys**, gere uma chave.
+3. No Render, adicione `BREVO_API_KEY`, `EMAIL_REMETENTE` (o e-mail confirmado) e `AVISOS_TOKEN` (use **Generate**).
+4. No GitHub (**Settings → Secrets and variables → Actions**), crie o segredo `AVISOS_TOKEN` com o mesmo valor do Render.
+5. Teste em Configurações → Minha conta → **Enviar e-mail de teste**, e depois em GitHub → Actions → "Avisos de prazo por e-mail" → **Run workflow**.
+
+O GitHub pausa tarefas agendadas de repositórios sem nenhum commit há 60 dias; se isso acontecer, ele avisa por e-mail e basta reativar em Actions.
+
 ### Instalar no celular
 O sistema pode ser instalado como app, sem loja: no Android, menu ⋮ → "Instalar app"; no iPhone, Compartilhar → "Adicionar à Tela de Início". As instruções também estão em Configurações → Minha conta. De propósito, nenhuma tela fica guardada para uso offline, porque os dados são sigilosos.
 
@@ -69,7 +84,11 @@ O sistema pode ser instalado como app, sem loja: no Android, menu ⋮ → "Insta
 | `SETUP_TOKEN` | só na instalação | Código pedido na tela `/setup` para criar o primeiro administrador. Pode ser apagado depois. |
 | `CORS_ORIGINS` | não | Sites que podem chamar a API. Padrão: `https://agenda-inteligente.vercel.app,http://localhost:3000`. |
 | `JWT_EXPIRES_IN` | não | Duração do login. Padrão: `12h`. |
-| `FRONTEND_URL` | não | Endereço das telas, usado nos links dos eventos da agenda. Padrão: o primeiro de `CORS_ORIGINS`. |
+| `FRONTEND_URL` | não | Endereço das telas, usado nos links dos eventos da agenda e dos e-mails. Padrão: o primeiro de `CORS_ORIGINS`. |
+| `BREVO_API_KEY` | para avisos | Chave da API do Brevo. Sem ela, nenhum e-mail é enviado. |
+| `EMAIL_REMETENTE` | com a chave | E-mail confirmado no Brevo que aparece como remetente. |
+| `EMAIL_REMETENTE_NOME` | não | Nome do remetente. Padrão: `Agenda Inteligente`. |
+| `AVISOS_TOKEN` | para avisos | Código (32+ caracteres) que o GitHub Actions usa para disparar os avisos do dia. O mesmo valor vai no segredo `AVISOS_TOKEN` do GitHub. |
 
 No Render, ao adicionar `JWT_SECRET` e `SETUP_TOKEN`, use o botão **Generate** para gerar valores aleatórios.
 
@@ -150,5 +169,5 @@ O GitHub Actions roda os testes do backend e o build do frontend em todo pull re
 - [x] **Fase 0 — Base:** segurança, novo modelo de dados, reorganização, testes.
 - [x] **Fase 1 — Uso diário:** prazos em dias úteis (CPC art. 219, recesso e feriados), agenda, honorários com parcelas, Pix com QR Code e recibos.
 - [x] **Fase 2A — Sem serviços externos:** modelos de documentos, agenda no Google Agenda/iPhone, app instalável no celular.
-- [ ] **Fase 2B — Com serviços externos:** avisos por e-mail/WhatsApp, documentos anexados (armazenamento de arquivos), cobrança com confirmação automática (Asaas ou API Pix do banco).
+- [ ] **Fase 2B — Com serviços externos:** ~~avisos de prazo por e-mail~~ (feito), avisos por WhatsApp, documentos anexados (armazenamento de arquivos), cobrança com confirmação automática (Asaas ou API Pix do banco).
 - [ ] **Fase 3 — Automação:** intimações pelo DJEN, andamentos pelo DataJud, relatórios financeiros e repasses.

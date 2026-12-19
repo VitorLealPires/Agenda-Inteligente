@@ -42,6 +42,11 @@ const UsuarioSchema = new Schema(
       escopo: { type: String, enum: ['meus', 'escritorio'], default: 'meus' },
       criadoEm: Date,
     },
+    // Aviso diário por e-mail com os prazos do usuário (atrasados, de hoje e dos próximos dias).
+    avisos: {
+      email: { type: Boolean, default: true },
+      diasAntes: { type: Number, min: 1, max: 15, default: 3 },
+    },
     ativo: { type: Boolean, default: true },
     // Aumentar este número invalida todos os logins abertos do usuário
     // ("sair de todos os dispositivos", troca de senha, desativação).

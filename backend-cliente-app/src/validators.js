@@ -399,6 +399,11 @@ const agendaFeed = z.object({
   escopo: z.enum(['meus', 'escritorio'], { error: 'Escolha "meus" ou "escritorio".' }).default('meus'),
 });
 
+const avisos = z.object({
+  email: z.boolean({ error: 'Informe se quer receber os avisos.' }),
+  diasAntes: z.coerce.number({ error: 'Informe quantos dias antes.' }).int().min(1, 'Mínimo de 1 dia.').max(15, 'Máximo de 15 dias.'),
+});
+
 const modeloDocumento = z.object({
   nome: textoObrigatorio(120, 'Dê um nome ao modelo.'),
   categoria: z.enum(CATEGORIAS_MODELO).default('outro'),
@@ -415,7 +420,7 @@ const gerarDocumento = z
   .refine((d) => d.cliente || d.processo, { message: 'Escolha o cliente ou o processo.', path: ['cliente'] });
 
 module.exports = {
-  agendaFeed, modeloDocumento, gerarDocumento,
+  agendaFeed, avisos, modeloDocumento, gerarDocumento,
   recebimento, feriado, simularPrazo, prazo, filtroPrazos, compromisso, filtroCompromissos,
   lancamento, parcelamento, pagamento, filtroLancamentos,
   login, trocarSenha, criarUsuario, atualizarUsuario, redefinirSenha, escritorio, setup,

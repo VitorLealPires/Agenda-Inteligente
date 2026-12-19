@@ -13,4 +13,5 @@ module.exports = {
   Feriado: require('./Feriado'),
   Contador: require('./Contador'),
   ModeloDocumento: require('./ModeloDocumento'),
+  AvisoEnviado: require('./AvisoEnviado'),
 };

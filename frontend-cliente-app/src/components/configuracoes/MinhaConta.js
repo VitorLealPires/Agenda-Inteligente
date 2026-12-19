@@ -13,6 +13,7 @@ import { useFormulario } from '@/lib/hooks';
 import { PAPEIS } from '@/lib/formatos';
 import DadosRecebimento from './DadosRecebimento';
 import AgendaNoCelular from './AgendaNoCelular';
+import AvisosEmail from './AvisosEmail';
 import InstalarApp from './InstalarApp';
 
 export default function MinhaConta() {
@@ -58,6 +59,7 @@ export default function MinhaConta() {
       </Card>
 
       {usuario.papel !== 'assistente' && <DadosRecebimento />}
+      <AvisosEmail />
       <AgendaNoCelular />
       <InstalarApp />
 

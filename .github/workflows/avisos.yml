@@ -1,0 +1,41 @@
+name: Avisos de prazo por e-mail
+
+# De segunda a sexta às 7h (horário de Brasília = 10h UTC), pede à API que envie
+# os avisos do dia. O GitHub pode atrasar alguns minutos em horários de pico.
+on:
+  schedule:
+    - cron: '0 10 * * 1-5'
+  workflow_dispatch: # botão "Run workflow" para disparar na mão
+
+permissions: {}
+
+jobs:
+  avisar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Disparar avisos
+        env:
+          AVISOS_TOKEN: ${{ secrets.AVISOS_TOKEN }}
+          API_URL: ${{ vars.API_URL || 'https://agenda-inteligente.onrender.com' }}
+        run: |
+          if [ -z "$AVISOS_TOKEN" ]; then
+            echo "::warning::Segredo AVISOS_TOKEN não configurado no GitHub; nada foi enviado."
+            exit 0
+          fi
+          # Acorda o servidor (o plano grátis do Render dorme e leva até 1 minuto para subir).
+          curl -s -o /dev/null --max-time 90 --retry 3 --retry-delay 10 "$API_URL/saude" || true
+          for tentativa in 1 2 3; do
+            status=$(curl -s -o resposta.json -w '%{http_code}' --max-time 120 \
+              -X POST -H "Authorization: Bearer $AVISOS_TOKEN" "$API_URL/avisos/executar" || echo 000)
+            echo "Tentativa $tentativa: HTTP $status"
+            cat resposta.json 2>/dev/null; echo
+            if [ "$status" = "200" ]; then exit 0; fi
+            if [ "$status" = "401" ] || [ "$status" = "503" ]; then
+              echo "::error::A API recusou o disparo (HTTP $status). Confira AVISOS_TOKEN e BREVO_API_KEY no Render e no GitHub."
+              exit 1
+            fi
+            sleep 30
+          done
+          echo "::error::Não foi possível falar com a API."
+          exit 1

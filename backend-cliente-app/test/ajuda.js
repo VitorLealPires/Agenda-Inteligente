@@ -26,7 +26,11 @@ function configTeste(extra = {}) {
 async function iniciar(opcoes = {}) {
   const config = configTeste(opcoes.env);
   await conectar(config.mongoUri, { log: () => {} });
-  const app = criarApp(config, { limiteTentativasLogin: opcoes.limiteTentativasLogin ?? 1000 });
+  const app = criarApp(config, {
+    limiteTentativasLogin: opcoes.limiteTentativasLogin ?? 1000,
+    limiteAgendador: 1000,
+    enviarEmail: opcoes.enviarEmail ?? null,
+  });
   return { app, config, api: () => request(app) };
 }
 
